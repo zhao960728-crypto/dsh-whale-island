@@ -4,7 +4,7 @@
 
 木地板、木饰面、织物、墙面材质来自 [Poly Haven](https://polyhaven.com/license)，采用 CC0。源资产有 [Wood Floor](https://polyhaven.com/a/wood_floor)、[Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01)、[Wool Boucle](https://polyhaven.com/a/wool_boucle)、[Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) 和 [Plastered Wall 02](https://polyhaven.com/a/plastered_wall_02)。本地保存 WebP 色彩和法线纹理。
 
-太阳位置计算参考 [NOAA 太阳位置公式](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)。二十四节气与七十二候太阳视黄经推算参考 Jean Meeus《Astronomical Algorithms》第 25 章。环境声景、池水涟漪与竹风铃由浏览器原生 Web Audio API 程序化实时合成，水波焦散、窗雨滑落、萤火虫、柔光柱与水墨皴法由本地 GLSL 着色器与 Canvas 2D 绘制，不附带外部音频、贴图或第三方文本生成依赖。
+太阳位置计算参考 [NOAA 太阳位置公式](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)。二十四节气与七十二候太阳视黄经推算参考 Jean Meeus《Astronomical Algorithms》第 25 章。环境声景、池水涟漪、古琴泛音、烹茶提示铃与竹风铃由浏览器原生 Web Audio API 程序化实时合成，水波焦散、窗雨滑落、萤火虫、茶烟、四时飘花、柔光柱与水墨皴法由本地 GLSL 着色器与 Canvas 2D 绘制，不附带外部音频、贴图或第三方文本生成依赖。
 
 1.13.0 宣纸手写笔迹、长信记忆与水院氛围设计参考了开源社区中的以下实现思路并全部以零依赖原生代码重写：kijkdoos、TalkingHead、mame、hicortex、xuan-paper-ink-lab、perfect-freehand、rain-shader、threejs-fireflies 与 three-good-godrays。
 

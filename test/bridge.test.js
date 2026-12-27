@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { MessageChannel } from 'node:worker_threads'
@@ -735,6 +735,77 @@ test('bridge caches api.json atomically, coalesces concurrent weather fetches, a
     assert.equal(bigChat.fallback, true)
     assert.equal(bigChat.reason, 'response-too-large')
     assert.equal(bigChat.text, '风起檐下。')
+  } finally {
+    bridge.close()
+  }
+})
+
+test('bridge export_journal generates sanitized Chinese Markdown without leaking keys, URLs, paths, or usernames', async t => {
+  const home = await tempHome(t)
+  const now = Date.UTC(2025, 11, 21, 16, 30, 0) // 2025-12-22 00:30 CST
+  const bridge = createBridge({ home, clock: () => now })
+  try {
+    await bridge.handle({
+      action: 'configure',
+      enabled: true,
+      baseUrl: 'https://secret-llm.example.com/v1',
+      apiKey: 'sk-supersecretkey9876543210',
+      model: 'deepseek-chat',
+    })
+    await bridge.handle({
+      action: 'record_letter',
+      userText: '雪天水院安静吗？',
+      replyText: '竹梢落了一点薄雪，檐下刚好安静。',
+      weather: 'snow',
+      term: '冬至',
+      source: 'local',
+    })
+
+    // Invalid snapshot checks
+    const badSnap = await bridge.handle({ action: 'export_journal', snapshot: 'bad' })
+    assert.equal(badSnap.ok, false)
+    assert.equal(badSnap.reason, 'invalid-snapshot')
+
+    const extraSnap = await bridge.handle({ action: 'export_journal', snapshot: { extra: 1 } })
+    assert.equal(extraSnap.ok, false)
+    assert.equal(extraSnap.reason, 'invalid-snapshot')
+
+    const exported = await bridge.handle({
+      action: 'export_journal',
+      snapshot: {
+        term: '冬至',
+        pentad: '蚯蚓结',
+        weather: 'snow',
+        bookTitle: '檐下',
+        bookPage: 3,
+        gardenStage: '冬梅初绽',
+        latestMotif: '池畔',
+        personalNote: '围炉煮茶。',
+        keepsakes: [
+          { name: '山茶干瓣', spot: '茶案一角', summary: '冬日初见' },
+          '宣纸镇纸（书案左角）',
+        ],
+      },
+    })
+    assert.equal(exported.ok, true)
+    assert.equal(exported.filename, '鲸屿纪念册-2025-12-22.md')
+    assert.match(exported.markdown, /# 鲸屿纪念册 · 2025-12-22/)
+    assert.match(exported.markdown, /冬至 · 蚯蚓结/)
+    assert.match(exported.markdown, /山茶干瓣（茶案一角）：冬日初见/)
+    assert.match(exported.markdown, /雪天水院安静吗？/)
+    assert.match(exported.markdown, /竹梢落了一点薄雪/)
+
+    // Security check: no API key, baseUrl, local path, or OS username leaked
+    assert.equal(exported.markdown.includes('sk-supersecretkey9876543210'), false)
+    assert.equal(exported.markdown.includes('secret-llm.example.com'), false)
+    assert.equal(exported.markdown.includes(home), false)
+    const osUser = userInfo().username
+    if (osUser && osUser.length >= 3 && !exported.markdown.includes('鲸屿')) {
+      assert.equal(exported.markdown.includes(osUser), false)
+    }
+    if (osUser && !'鲸屿纪念册'.includes(osUser) && !home.includes(osUser)) {
+      assert.equal(exported.markdown.includes(osUser), false)
+    }
   } finally {
     bridge.close()
   }

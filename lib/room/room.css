@@ -31,6 +31,8 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.6}
 #skyLabel{margin-top:2px;font-variant-numeric:tabular-nums}
 .toolbar,#angles,#spots{display:flex;gap:2px;padding:5px;align-items:center}
 .toolbar button{padding:0;width:38px}
+#teaFocus{width:auto;min-width:38px;padding:0 8px;gap:5px}
+#teaTimer{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.02em;opacity:.88}
 #sound[aria-pressed=false] svg path:last-child{opacity:.35}
 #pause svg{stroke-width:2.4}
 #angles{position:absolute;top:var(--gutter);left:50%;transform:translateX(-50%)}
@@ -46,6 +48,14 @@ footer{position:absolute;bottom:max(env(safe-area-inset-bottom),var(--gutter));l
 #hint{position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);width:max-content;max-width:100%;margin:0;text-align:center;font-size:12px;letter-spacing:.03em;padding:6px 14px;border-radius:20px;background:#0d2427bf;pointer-events:none}
 .sheet{position:absolute;width:min(350px,calc(100vw - var(--gutter)*2));padding:18px;background:#122b2bf5;max-height:calc(100dvh - 112px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;z-index:2}
 #climate{left:var(--gutter);top:calc(78px + max(env(safe-area-inset-top),var(--gutter)))}
+#teaSheet{right:var(--gutter);top:calc(78px + max(env(safe-area-inset-top),var(--gutter)));width:min(300px,calc(100vw - var(--gutter)*2))}
+#teaPresets{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.tea-controls{gap:8px;margin-bottom:10px}
+.tea-controls button{flex:1;min-height:34px;font-size:13px;background-color:#ebf8ea14}
+.climate-guqin-row{margin-top:14px;padding-top:10px;border-top:1px solid #f5e9be24}
+#guqinToggle{min-height:28px;padding:0 10px;font-size:12px;border-radius:9px;background-color:#ebf8ea14;color:var(--muted)}
+#guqinToggle:hover{background-color:#ebf8ea28;color:var(--paper)}
+#guqinToggle[aria-pressed=true]{background-color:var(--paper);color:#153b38}
 footer .sheet{bottom:calc(100% + 12px);right:0}
 h2{font-size:17px;margin:0}
 .row{display:flex;gap:12px;align-items:center;justify-content:space-between}
@@ -90,6 +100,8 @@ h1{font-size:24px;margin:14px 0 2px}
   #pose{min-width:85px;margin-left:3px}
   #actionLabel{overflow:hidden;text-overflow:ellipsis;max-width:5em}
   #climate{top:74px}
+  #teaSheet{top:74px}
+  #teaFocus{padding:0 6px}
   .sheet{padding:14px}
   footer .sheet{left:50%;transform:translateX(-50%)}
 }

@@ -521,6 +521,90 @@ test('update short-circuits identical profiles, transient SFX auto-disconnect, a
   assert.equal(ctx.gains.length, gainsBeforeDispose)
 })
 
+test('setGuqin, toggleGuqin, and update({ guqin }) schedule sparse pentatonic plucks and clean up on dispose', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+
+  assert.equal(soundscape.guqin, false)
+  assert.equal(soundscape.setGuqin(true), true)
+  assert.equal(soundscape.guqin, true)
+  assert.equal(instances.length, 0, 'setGuqin alone does not create AudioContext')
+
+  soundscape.setEnabled(true)
+  const ctx = instances[0]
+  const lowpassEventsBefore = ctx.filters[0].frequency.events.length
+  const oscsBefore = ctx.oscillators.length
+
+  // update({ guqin }) updates guqin without re-ramping filters; repeated identical update is idempotent
+  soundscape.update({ guqin: false })
+  assert.equal(soundscape.guqin, false)
+  assert.equal(ctx.filters[0].frequency.events.length, lowpassEventsBefore)
+
+  assert.equal(soundscape.toggleGuqin(), true)
+  assert.equal(soundscape.guqin, true)
+  soundscape.update({ guqin: true })
+  assert.equal(ctx.filters[0].frequency.events.length, lowpassEventsBefore)
+
+  // Advancing timers past 28s triggers sparse 1-2 note (3-6 oscillator) guqin plucks
+  t.mock.timers.tick(28500)
+  const createdOscs = ctx.oscillators.slice(oscsBefore)
+  assert.ok(createdOscs.length === 3 || createdOscs.length === 6, `expected 3 or 6 guqin partials, got ${createdOscs.length}`)
+  const lastGuqinGain = ctx.gains.at(-1)
+  assert.ok(lastGuqinGain.gain.events.some(e => e.type === 'exponentialRamp' || e.type === 'linearRamp'))
+  for (const osc of createdOscs) {
+    assert.equal(typeof osc.onended, 'function')
+    osc.onended()
+    assert.equal(osc.disconnected, 1)
+  }
+  assert.equal(lastGuqinGain.disconnected, 1)
+
+  // Disabling guqin stops further scheduled plucks
+  assert.equal(soundscape.setGuqin(false), false)
+  const countAfterDisable = ctx.oscillators.length
+  t.mock.timers.tick(30000)
+  assert.equal(ctx.oscillators.length, countAfterDisable)
+
+  // Re-enable guqin then dispose(): all timers cancelled
+  assert.equal(soundscape.toggleGuqin(), true)
+  soundscape.dispose()
+  assert.equal(soundscape.guqin, false)
+  t.mock.timers.tick(30000)
+  assert.equal(ctx.oscillators.length, countAfterDisable)
+})
+
+test('playBell lazily creates AudioContext even when soundscape is disabled, gates on hidden, and disconnects', () => {
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+
+  assert.equal(soundscape.enabled, false)
+  assert.equal(soundscape.playBell(), true)
+  assert.equal(soundscape.enabled, false, 'playBell leaves ambient soundscape disabled')
+  assert.equal(instances.length, 1)
+
+  const ctx = instances[0]
+  assert.equal(ctx.resumed, 1)
+  assert.equal(ctx.gains[0].gain.value, 0, 'ambient master gain stays muted')
+  const bellOscs = ctx.oscillators.slice(-3)
+  assert.equal(bellOscs.length, 3)
+  const bellGain = ctx.gains.at(-1)
+  assert.ok(bellGain.connections.includes(ctx.destination))
+  for (const osc of bellOscs) {
+    osc.onended()
+    assert.equal(osc.disconnected, 1)
+  }
+  assert.equal(bellGain.disconnected, 1)
+
+  // Hidden silences playBell
+  soundscape.update({ hidden: true })
+  const countBeforeHidden = ctx.oscillators.length
+  assert.equal(soundscape.playBell(), false)
+  assert.equal(ctx.oscillators.length, countBeforeHidden)
+
+  soundscape.dispose()
+  assert.equal(soundscape.playBell(), false)
+})
+
 test('createSoundscape degrades safely without AudioContext or when AudioContext throws', async () => {
   const noCtx = createSoundscape(undefined)
   assert.equal(noCtx.enabled, false)
@@ -529,6 +613,9 @@ test('createSoundscape degrades safely without AudioContext or when AudioContext
   assert.equal(noCtx.enabled, false)
   assert.equal(noCtx.playRipple(0.8), false)
   assert.equal(noCtx.playChime('ink'), false)
+  assert.equal(noCtx.playBell(), false)
+  assert.equal(noCtx.setGuqin(true), true)
+  assert.equal(noCtx.toggleGuqin(), false)
   assert.equal(noCtx.getSpeechLevel(), 0)
   assert.equal(await noCtx.speakAudio('AAAA'), false)
   noCtx.stopSpeech()
@@ -545,6 +632,7 @@ test('createSoundscape degrades safely without AudioContext or when AudioContext
   assert.equal(broken.toggle(), false)
   assert.equal(broken.playRipple(0.8), false)
   assert.equal(broken.playChime('lantern'), false)
+  assert.equal(broken.playBell(), false)
   assert.equal(broken.getSpeechLevel(), 0)
   assert.equal(await broken.speakAudio('AAAA'), false)
   broken.stopSpeech()

@@ -79,6 +79,14 @@
 
 1.10 只多留一个开头。它来自小屿主动走完的一段路或亲手照料过的山茶，存档只记对应时间、细节和写法或动作编号。她要在另一天有新的相关经历，才会接着试这半句或这一拍。最近那次经历过去 36 小时，就得重新找机会。换了主意会放下原先的开头。收尾的感受从当时做过的事里还原，最多影响七个自然日。新的念头、原作到期、放下习惯或清空记忆都会结束这段影响。
 
+## 1.14.0 烹茶一盏、古琴清音、四时茶烟与纪念册导出
+
+- **烹茶一盏（`focus.js`）**：顶栏新增克制的「烹茶一盏」伴读入口，支持 15 分钟「一盏茶」、25 分钟「一炷香」与 45 分钟「半卷书」三档；运行中仅显示淡雅余时并缓缓升起案头茶烟，支持暂停、继续与收起，不记打卡不催促；到点轻响一声江南玉磬/铜铃余韵并留下一句时令短语。
+- **袅袅茶烟、四时飘花与风动荷苇**：茶案上方增加程序化螺旋上升茶烟（小屿自己饮茶或开启烹茶时更明显）；晴日白天院中随四时飘落春梅桃花瓣或秋日金叶竹影；水畔荷苇与纸灯漂移随风速自然摆动。
+- **稀疏古琴清音与提示铃**：在「听雨斋」面板底部新增「听雨声伴清音（古琴泛音）」开关，听雨时每隔 14~28 秒轻拨一两声五声泛音余韵，播完自动释放音频节点。
+- **导出纪念册**：在信笺与「接口」中新增「导出纪念册」，在线时由本机网桥整合近 40 条短笺与长期印象（离线或预览时在本地纯前端生成），导出脱敏的中文 Markdown 文件 `鲸屿纪念册-YYYY-MM-DD.md`（绝不含密钥或本机路径）。
+- **打包完整性与 CI**：补全 `tools/package-windows.ps1` 独立版打包文件清单、同步 `tools/Launcher.cs` 版本号，并新增 `test/package.test.js` 与 `.github/workflows/ci.yml`。
+
 ## 1.13.0 长信记忆、宣纸落墨、水院互动与轻声朗读
 
 - **长信记忆与长期印象**　在同目录独立的 `letters.sqlite`（`node:sqlite` + 内置 FTS5）中按时间保存往来短笺与宣纸落墨（不改动 `xiaoyu.sqlite` 结构），支持中文 2-gram 召回、跨自然日轻提炼长期印象，以及在「寄一语」与读信中低调呈现回忆；可在「接口 → 清空长信记忆」随时清空。
@@ -111,7 +119,7 @@ npm test
 npm pack
 ```
 
-`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气与语音网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
+`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`focus.js` 负责烹茶一盏伴读计时与本地纪念册拼装，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪、古琴清音、提示铃与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气、语音朗读与脱敏纪念册导出网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
 
 生成 Windows x64 独立版时先构建页面。用 PowerShell 调用 `tools/package-windows.ps1`，传入 `-NodeExe`、对应的完整 `-NodeLicense` 和新目录 `-Destination`。启动器用系统的 .NET Framework 编译器构建。独立版只需应用文件和对应运行时，存档在应用目录之外。
 

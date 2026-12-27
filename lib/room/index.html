@@ -19,6 +19,10 @@
         <i></i>
       </button>
       <div class="toolbar glass">
+        <button id="teaFocus" aria-controls="teaSheet" aria-expanded="false" aria-pressed="false" title="烹茶一盏 · 安静伴读">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-4Z"/><path d="M16 12h2a2 2 0 0 1 0 4h-2"/><path d="M8.5 7.5c0-1.4 1.2-1.8 1.2-3.2M12.5 7.5c0-1.4 1.2-1.8 1.2-3.2"/></svg>
+          <span id="teaTimer" hidden></span>
+        </button>
         <button id="sound" title="听雨声" aria-label="听雨声" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
         </button>
@@ -44,6 +48,19 @@
         <button type="button" id="liveWeather" aria-pressed="false" title="获取所选城市实况天气">实况</button>
       </div>
       <div id="weather" class="choices" role="group" aria-label="场景天气"></div>
+      <div class="row climate-guqin-row">
+        <small>听雨声伴清音</small>
+        <button type="button" id="guqinToggle" aria-pressed="false" title="听雨时偶拨一两声古琴泛音">古琴泛音</button>
+      </div>
+    </section>
+    <section class="sheet" id="teaSheet" hidden aria-label="烹茶一盏">
+      <div class="row"><h2>烹茶一盏</h2><small id="teaState">随心择一盏工夫</small></div>
+      <div id="teaPresets" class="choices" role="group" aria-label="择时"></div>
+      <div class="row tea-controls" id="teaControls" hidden>
+        <button type="button" id="teaToggle">暂停</button>
+        <button type="button" id="teaStop">收起</button>
+      </div>
+      <small id="teaNote">不记打卡，不催进度，水开时轻响一声。</small>
     </section>
     <div id="angles" class="glass" role="group" aria-label="观察角度" hidden>
       <button data-angle="follow">跟随</button><button data-angle="front">正面</button>
