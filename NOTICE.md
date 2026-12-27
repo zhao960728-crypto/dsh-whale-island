@@ -8,6 +8,8 @@
 
 1.13.0 宣纸手写笔迹、长信记忆与水院氛围设计参考了开源社区中的以下实现思路并全部以零依赖原生代码重写：kijkdoos、TalkingHead、mame、hicortex、xuan-paper-ink-lab、perfect-freehand、rain-shader、threejs-fireflies 与 three-good-godrays。
 
+1.15.0 四时花瓣/竹叶着色器与空间立体声像参考了开源社区中的 Leonxlnx/sakura-realm 与 oliverdon/spatial 实现思路，同样全部以零依赖原生代码重写。
+
 默认天气为本地预设。仅当用户主动点击「实况」且允许实况天气时，本机服务才会向 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0）请求所选城市的当前气象数据；仅当用户主动配置并启用本机 API 网桥时，本机服务才会向用户指定的 OpenAI 兼容端点发送轻润色、回语、印象提炼或语音朗读（`/audio/speech`）请求。
 
 Windows 独立版另外附带 Node.js 运行环境。对应版本的 Node.js 和所含第三方代码的版权及许可全文，随运行环境保存在 `app/runtime/LICENSE`。

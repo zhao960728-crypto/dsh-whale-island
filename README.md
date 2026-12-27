@@ -1,5 +1,7 @@
 # 鲸屿 · 和小屿一起生活
 
+[![CI](https://github.com/zhao960728-crypto/dsh-whale-island/actions/workflows/ci.yml/badge.svg)](https://github.com/zhao960728-crypto/dsh-whale-island/actions/workflows/ci.yml)
+
 小屿住在江南水院。把动作留在「随心」，她会安排自己的时间。点「小屿」跟着她走，点信笺看她惦记的事，书案上会留着她最近画的水院。
 
 ## 进入水院
@@ -79,6 +81,14 @@
 
 1.10 只多留一个开头。它来自小屿主动走完的一段路或亲手照料过的山茶，存档只记对应时间、细节和写法或动作编号。她要在另一天有新的相关经历，才会接着试这半句或这一拍。最近那次经历过去 36 小时，就得重新找机会。换了主意会放下原先的开头。收尾的感受从当时做过的事里还原，最多影响七个自然日。新的念头、原作到期、放下习惯或清空记忆都会结束这段影响。
 
+## 1.15.0 画册翻阅、水院留影、长信恢复与空间声像
+
+- **画册翻阅与「存画笺」**：信笺写生画框支持翻看小屿近 12 幅水院画作（`‹ 1/N ›`），并可点击「存画笺」将当前展示的 768×432 水墨画导出为 PNG；收起或重新打开信笺默认回到最新一幅，仍保留「看原画」对照。
+- **水院一键「留影」**：顶栏新增相机按钮，在保持无持久化绘图缓冲开销的前提下同步截取当前三维水院画面，于左下角加盖朱砂方印「屿」与极淡宣纸小楷节气落款，导出明信片 `鲸屿留影-YYYY-MM-DD.png`。
+- **长信 JSON 备份与分批无损恢复**：在「接口」视图新增「备份长信」与「恢复长信」，可导出纯文本脱敏 JSON 备份（`schema: 1`），并通过客户端 UTF-8 字节分片（`<= 2800B/批`）经 4096B 安全通道逐批幂等去重恢复至 `letters.sqlite`（`correspondence` + FTS5 + `reflections`）。
+- **四时粒子轮廓与空间立体声像**：春日飘花与秋日竹叶改用 2D 旋转抗锯齿程序化轮廓着色器；雨滴、池水涟漪、水灯风铃与古琴清音加入 `StereoPannerNode` 空间声像定位（`[-0.75, 0.75]`，不支持时自动直连降级）。
+- **许可文件**：根目录新增标准 MIT `LICENSE`。
+
 ## 1.14.0 烹茶一盏、古琴清音、四时茶烟与纪念册导出
 
 - **烹茶一盏（`focus.js`）**：顶栏新增克制的「烹茶一盏」伴读入口，支持 15 分钟「一盏茶」、25 分钟「一炷香」与 45 分钟「半卷书」三档；运行中仅显示淡雅余时并缓缓升起案头茶烟，支持暂停、继续与收起，不记打卡不催促；到点轻响一声江南玉磬/铜铃余韵并留下一句时令短语。
@@ -119,7 +129,7 @@ npm test
 npm pack
 ```
 
-`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`focus.js` 负责烹茶一盏伴读计时与本地纪念册拼装，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪、古琴清音、提示铃与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气、语音朗读与脱敏纪念册导出网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
+`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`focus.js` 负责烹茶一盏伴读计时与本地纪念册拼装，`gallery.js` 负责画册整理、明信片落款加印与备份分片，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪、古琴清音、提示铃与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气、语音朗读、脱敏纪念册导出与长信备份恢复网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
 
 生成 Windows x64 独立版时先构建页面。用 PowerShell 调用 `tools/package-windows.ps1`，传入 `-NodeExe`、对应的完整 `-NodeLicense` 和新目录 `-Destination`。启动器用系统的 .NET Framework 编译器构建。独立版只需应用文件和对应运行时，存档在应用目录之外。
 
@@ -135,5 +145,6 @@ npm pack
 - [dsh-fish](https://github.com/mochi-fish/dsh-fish/blob/main/README.md#L154-L161) 的经历如何改变判断，以及原文与阅读位置。
 - [OpenFish](https://github.com/Eas00000n/OpenFish/blob/main/src/life/body.ts#L153-L190) 的身体状态和[大肥鱼房子模板](https://github.com/sh2234113/feiyu-room-template/blob/main/src/garden-autonomy.js#L13-L35) 对休息、人工打断和照料时机的处理。
 - 1.13.0 交互与视觉参考思路：kijkdoos（微缩水院互动观察）、TalkingHead（音频电平驱动角色微颔首）、mame / hicortex（FTS5 长短期记忆召回与跨日印象沉淀）、xuan-paper-ink-lab / perfect-freehand（速度压感笔锋、生宣微渗墨与飞白质感）、rain-shader（玻璃窗雨滴下滑着色器）、threejs-fireflies（单批粒子流萤）与 three-good-godrays（透门柔光锥效果）。
+- 1.15.0 视觉与音频参考思路：Leonxlnx/sakura-realm（花瓣与竹叶旋转飘落着色器）与 oliverdon/spatial（Web Audio StereoPannerNode 空间声像定位）。
 
-以上项目用于设计参考。小屿和水院沿用鲸屿原有资产，第三方代码与材质见 [来源与许可](./NOTICE.md)。
+以上项目用于设计参考。小屿和水院沿用鲸屿原有资产，第三方代码与材质见 [来源与许可](./NOTICE.md)，项目开源协议见 [LICENSE](./LICENSE)。

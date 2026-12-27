@@ -139,3 +139,54 @@ test('createLetterMemory enforces UTC+8 day boundary for reflection, deduplicate
     ro.close()
   }
 })
+
+test('createLetterMemory exportBackup and importBackup support chunked idempotent merge, FTS5 indexing, and strict validation', async t => {
+  const homeA = await tempHome(t)
+  const homeB = await tempHome(t)
+  let now = Date.UTC(2025, 10, 5, 4, 0, 0)
+  const memA = createLetterMemory({ home: homeA, clock: () => now })
+  const memB = createLetterMemory({ home: homeB, clock: () => now })
+
+  try {
+    memA.record({ userText: '秋分桂花落了一地。', replyText: '风里都是甜意。', weather: 'sun', term: '秋分' })
+    now += 60000
+    memA.record({ userText: '寒露泡了青柑茶。', replyText: '茶汤暖手。', weather: 'cloud', term: '寒露' })
+    memA.saveReflection('偏爱秋日桂花与青柑茶。', [])
+
+    const backup = memA.exportBackup()
+    assert.equal(backup.schema, 1)
+    assert.equal(backup.entries.length, 2)
+    assert.equal(backup.reflections.length, 1)
+    assert.equal(JSON.stringify(backup).includes(homeA), false)
+
+    // Chunked import into B
+    const chunk1 = { schema: 1, entries: [backup.entries[0]], reflections: [] }
+    const chunk2 = { schema: 1, entries: [backup.entries[1]], reflections: backup.reflections }
+    assert.deepEqual(memB.importBackup(chunk1), { importedEntries: 1, importedReflections: 0, skipped: 0 })
+    assert.deepEqual(memB.importBackup(chunk2), { importedEntries: 1, importedReflections: 1, skipped: 0 })
+
+    // Idempotent re-import skips duplicates
+    assert.deepEqual(memB.importBackup(backup), { importedEntries: 0, importedReflections: 0, skipped: 3 })
+
+    // FTS5 recall finds imported entries
+    const recalled = memB.recall('桂花')
+    assert.equal(recalled.matches.length, 1)
+    assert.match(recalled.matches[0].userText, /桂花/)
+
+    // Invalid backup payloads throw INVALID_BACKUP
+    for (const bad of [
+      null,
+      [],
+      { schema: 2, entries: [], reflections: [] },
+      { schema: 1, extra: true },
+      { schema: 1, entries: [{ createdAt: -1, userText: 'a', replyText: 'b' }] },
+      { schema: 1, reflections: [{ createdAt: 1, summary: '' }] },
+      { schema: 1, entries: Array.from({ length: 121 }, (_, i) => ({ createdAt: i, userText: 'a', replyText: 'b' })) },
+    ]) {
+      assert.throws(() => memB.importBackup(bad), err => err.code === 'INVALID_BACKUP')
+    }
+  } finally {
+    memA.close()
+    memB.close()
+  }
+})

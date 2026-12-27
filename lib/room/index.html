@@ -26,6 +26,9 @@
         <button id="sound" title="听雨声" aria-label="听雨声" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
         </button>
+        <button id="snapshot" title="水院留影" aria-label="水院留影">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+        </button>
         <button id="pause" title="暂停动作" aria-label="暂停动作" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M8 5v14M16 5v14"/></svg>
         </button>
@@ -81,7 +84,15 @@
       <div id="studies" hidden>
         <canvas id="postcard" width="768" height="432" role="img" aria-label="小屿最近的一幅水院写生" hidden></canvas>
         <canvas id="earlier" width="768" height="432" role="img" aria-label="同一处景物，早先的画" hidden></canvas>
-        <button type="button" id="compare" aria-controls="earlier postcard" hidden>看前一幅</button>
+        <div id="studyTools">
+          <span id="galleryNav" hidden>
+            <button type="button" id="galleryPrev" aria-label="上一幅">‹</button>
+            <small id="galleryIndex">1/1</small>
+            <button type="button" id="galleryNext" aria-label="下一幅">›</button>
+          </span>
+          <button type="button" id="saveStudy" hidden>存画笺</button>
+          <button type="button" id="compare" aria-controls="earlier postcard" hidden>看前一幅</button>
+        </div>
       </div>
       <p id="personalLine" aria-live="polite"></p>
       <p id="passage" aria-live="polite"></p>
@@ -113,6 +124,7 @@
           <label class="leaf-field"><span>语音模型</span><input id="bridgeTtsModel" type="text" placeholder="tts-1" autocomplete="off" spellcheck="false"></label>
           <label class="leaf-field"><span>音色</span><input id="bridgeTtsVoice" type="text" placeholder="nova" autocomplete="off" spellcheck="false"></label>
         </div>
+        <input id="backupFile" type="file" accept="application/json,.json" hidden>
       </div>
       <div id="paperActions"></div>
     </section>

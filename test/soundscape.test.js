@@ -45,6 +45,7 @@ function createMockAudioContextClass() {
       this.filters = []
       this.sources = []
       this.oscillators = []
+      this.panners = []
       this.analysers = []
       this.buffers = []
       this.decodeCalls = []
@@ -169,6 +170,24 @@ function createMockAudioContextClass() {
         },
       }
       this.oscillators.push(node)
+      return node
+    }
+
+    createStereoPanner() {
+      const node = {
+        kind: 'panner',
+        pan: makeParam(0),
+        connections: [],
+        disconnected: 0,
+        connect(dest) {
+          this.connections.push(dest)
+          return dest
+        },
+        disconnect() {
+          this.disconnected += 1
+        },
+      }
+      this.panners.push(node)
       return node
     }
 
@@ -603,6 +622,64 @@ test('playBell lazily creates AudioContext even when soundscape is disabled, gat
 
   soundscape.dispose()
   assert.equal(soundscape.playBell(), false)
+})
+
+test('StereoPannerNode clamps pan to [-0.75, 0.75], auto-disconnects, and degrades cleanly when absent', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+  soundscape.setEnabled(true)
+  const ctx = instances[0]
+
+  // playRipple clamps pan to [-0.75, 0.75] and disconnects panner onended
+  assert.equal(soundscape.playRipple(0.8, 1.4), true)
+  const rippleOsc = ctx.oscillators.at(-1)
+  const ripplePanner = ctx.panners.at(-1)
+  assert.equal(ripplePanner.pan.value, 0.75)
+  assert.equal(ripplePanner.disconnected, 0)
+  rippleOsc.onended()
+  assert.equal(ripplePanner.disconnected, 1)
+
+  t.mock.timers.tick(100)
+  assert.equal(soundscape.playRipple(0.8, -1.8), true)
+  assert.equal(ctx.panners.at(-1).pan.value, -0.75)
+  ctx.oscillators.at(-1).onended()
+
+  // playChime supports pan and clamps to [-0.75, 0.75]
+  assert.equal(soundscape.playChime('lantern', -0.95), true)
+  const chimePanners = ctx.panners.slice(-2)
+  assert.ok(chimePanners.every(p => p.pan.value === -0.75))
+  for (const osc of ctx.oscillators.slice(-2)) osc.onended()
+  assert.ok(chimePanners.every(p => p.disconnected === 1))
+
+  // triggerDroplet & triggerGuqin apply bounded stereo panning and disconnect cleanly
+  const pannersBefore = ctx.panners.length
+  const sourcesBefore = ctx.sources.length
+  soundscape.update({ weather: 'rain', wet: 1.4, indoor: true, guqin: true })
+  t.mock.timers.tick(28500)
+  const newPanners = ctx.panners.slice(pannersBefore)
+  assert.ok(newPanners.length > 0)
+  for (const p of newPanners) {
+    assert.ok(p.pan.value >= -0.75 && p.pan.value <= 0.75)
+  }
+  for (const src of ctx.sources.slice(sourcesBefore)) src.onended?.()
+  for (const osc of ctx.oscillators) osc.onended?.()
+  assert.ok(newPanners.every(p => p.disconnected >= 1))
+
+  soundscape.dispose()
+
+  // Graceful degradation when AudioContext lacks createStereoPanner
+  class NoPannerAudioContext extends MockAudioContext {}
+  NoPannerAudioContext.prototype.createStereoPanner = undefined
+  const fallbackSound = createSoundscape(NoPannerAudioContext)
+  fallbackSound.setEnabled(true)
+  const fallbackCtx = instances.at(-1)
+  assert.equal(fallbackSound.playRipple(0.7, 0.5), true)
+  assert.equal(fallbackSound.playChime('ink', -0.3), true)
+  assert.equal(fallbackCtx.panners.length, 0)
+  const lastGain = fallbackCtx.gains.at(-1)
+  assert.ok(lastGain.connections.includes(fallbackCtx.filters[0]))
+  fallbackSound.dispose()
 })
 
 test('createSoundscape degrades safely without AudioContext or when AudioContext throws', async () => {

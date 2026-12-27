@@ -8,7 +8,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("鲸屿")]
 [assembly: AssemblyDescription("小屿的江南水院")]
 [assembly: AssemblyProduct("鲸屿独立版")]
-[assembly: AssemblyVersion("1.14.0.0")]
+[assembly: AssemblyVersion("1.15.0.0")]
 
 internal static class IslandLauncher
 {

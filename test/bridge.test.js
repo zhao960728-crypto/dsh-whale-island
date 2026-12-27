@@ -810,3 +810,72 @@ test('bridge export_journal generates sanitized Chinese Markdown without leaking
     bridge.close()
   }
 })
+
+test('bridge export_backup and import_backup round-trip over handle and HTTP 4000B boundary', async t => {
+  const homeA = await tempHome(t)
+  const homeB = await tempHome(t)
+  const now = Date.UTC(2026, 0, 15, 6, 0, 0) // 2026-01-15 14:00 CST
+  const bridgeA = createBridge({ home: homeA, clock: () => now })
+  const serverB = await openIsland({ home: homeB, clock: () => now })
+
+  try {
+    await bridgeA.handle({
+      action: 'configure',
+      enabled: true,
+      baseUrl: 'https://secret.example.com/v1',
+      apiKey: 'sk-backupsecret123456',
+      model: 'deepseek-chat',
+    })
+    await bridgeA.handle({
+      action: 'record_letter',
+      userText: '小寒池水冷吗？',
+      replyText: '锦鲤沉在水底慢慢游着。',
+      weather: 'cloud',
+      term: '小寒',
+    })
+
+    const exp = await bridgeA.handle({ action: 'export_backup' })
+    assert.equal(exp.ok, true)
+    assert.equal(exp.filename, '鲸屿长信备份-2026-01-15.json')
+    const serialized = JSON.stringify(exp.backup)
+    assert.equal(serialized.includes('sk-backupsecret123456'), false)
+    assert.equal(serialized.includes('secret.example.com'), false)
+    assert.equal(serialized.includes(homeA), false)
+
+    const postB = body =>
+      fetch(new URL('./bridge', serverB.url), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Whale-Island': '1' },
+        body: JSON.stringify(body),
+      })
+
+    // Invalid backup returns 400 invalid-backup
+    const badRes = await postB({ action: 'import_backup', backup: { schema: 99 } })
+    assert.equal(badRes.status, 400)
+    const badJson = await badRes.json()
+    assert.equal(badJson.reason, 'invalid-backup')
+
+    // Valid import over HTTP
+    const okRes = await postB({ action: 'import_backup', backup: exp.backup })
+    assert.equal(okRes.status, 200)
+    assert.deepEqual(await okRes.json(), {
+      ok: true,
+      importedEntries: 1,
+      importedReflections: 0,
+      skipped: 0,
+    })
+
+    // Re-import is idempotent
+    const dupRes = await postB({ action: 'import_backup', backup: exp.backup })
+    assert.equal(dupRes.status, 200)
+    assert.deepEqual(await dupRes.json(), {
+      ok: true,
+      importedEntries: 0,
+      importedReflections: 0,
+      skipped: 1,
+    })
+  } finally {
+    bridgeA.close()
+    await serverB.close()
+  }
+})
