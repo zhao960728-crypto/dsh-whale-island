@@ -25,16 +25,20 @@ async function collectEsmClosure(entryRel) {
   return visited
 }
 
-test('package.json files covers the full ESM runtime closure of lib/index.js and lib/standalone.js', async () => {
+test('package.json files covers the full ESM runtime closure of lib/index.js, lib/standalone.js, and lib/mcp.js', async () => {
   const pkg = JSON.parse(await readText('package.json'))
   const listed = new Set(pkg.files)
   const indexClosure = await collectEsmClosure('lib/index.js')
   const standaloneClosure = await collectEsmClosure('lib/standalone.js')
-  const fullClosure = new Set([...indexClosure, ...standaloneClosure])
+  const mcpClosure = await collectEsmClosure('lib/mcp.js')
+  const fullClosure = new Set([...indexClosure, ...standaloneClosure, ...mcpClosure])
 
   for (const dep of fullClosure) {
     assert.ok(listed.has(dep), `package.json files missing runtime dependency: ${dep}`)
   }
+
+  const mcpSrc = await readText('lib/mcp.js')
+  assert.ok(mcpSrc.startsWith('#!/usr/bin/env node\n'), 'lib/mcp.js missing node shebang for npm bin')
 })
 
 test('tools/package-windows.ps1 $files covers standalone runtime closure and assets', async () => {

@@ -43,6 +43,7 @@
     "lib/room/interests.js",
     "lib/room/notebook.js",
     "lib/room/almanac.js",
+    "lib/room/climate.js",
     "lib/room/phrasing.js",
     "lib/room/keepsakes.js",
     "lib/room/voice.js",

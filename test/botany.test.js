@@ -73,6 +73,11 @@ test('createCamelliaGrowthLayer syncs stages, sways smoothly, and disposes clean
   assert.equal(layer.stage, 6)
   assert.ok(canopy.children.length > countAt2)
 
+  layer.sync(8, 101)
+  assert.equal(layer.stage, 8)
+  assert.ok(canopy.children.length > 0 && canopy.children.length <= 12)
+  assert.ok(canopy.children.every(child => child.isInstancedMesh))
+
   layer.update(1.5, 18)
   assert.ok(Number.isFinite(canopy.rotation.z) && Math.abs(canopy.rotation.z) > 0)
   assert.ok(Math.abs(canopy.rotation.z) < 0.1)

@@ -352,6 +352,9 @@ test('HTTP bridge route enforces 403/405/413/415/400 boundaries and keeps room C
   assert.equal(json.ok, true)
   assert.equal(json.configured, false)
   assert.equal(Object.hasOwn(json, 'apiKey'), false)
+
+  const mixedCt = await postBridge({ action: 'status' }, { 'Content-Type': 'Application/JSON; charset=utf-8' })
+  assert.equal(mixedCt.status, 200)
 })
 
 test('DSH plugin exposes owner-only bridge route and cleans up on dispose', async () => {

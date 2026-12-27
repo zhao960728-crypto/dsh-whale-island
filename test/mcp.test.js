@@ -140,6 +140,24 @@ test('startStdioMcpServer supports both NDJSON and Content-Length framing', asyn
     const parsed = JSON.parse(lspOut.split('\r\n\r\n')[1])
     assert.equal(parsed.id, 2)
     assert.equal(parsed.result.tools.length, 5)
+
+    // 3. Oversized Content-Length frame returns -32600 without breaking subsequent requests
+    chunks.length = 0
+    input.write('Content-Length: 2000000\r\n\r\n{}')
+    await new Promise(r => setTimeout(r, 30))
+    const errOut = Buffer.concat(chunks).toString('utf8')
+    assert.match(errOut, /^Content-Length: \d+\r\n\r\n/)
+    const errParsed = JSON.parse(errOut.split('\r\n\r\n')[1])
+    assert.equal(errParsed.error.code, -32600)
+
+    chunks.length = 0
+    const pingBody = JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' })
+    input.write(`Content-Length: ${Buffer.byteLength(pingBody, 'utf8')}\r\n\r\n${pingBody}`)
+    await new Promise(r => setTimeout(r, 30))
+    const pingOut = Buffer.concat(chunks).toString('utf8')
+    const pingParsed = JSON.parse(pingOut.split('\r\n\r\n')[1])
+    assert.equal(pingParsed.id, 3)
+    assert.deepEqual(pingParsed.result, {})
   } finally {
     srv.close()
   }
