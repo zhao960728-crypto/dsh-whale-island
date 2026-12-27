@@ -90,9 +90,13 @@ function createMockAudioContextClass() {
         frequency: makeParam(350),
         Q: makeParam(1),
         connections: [],
+        disconnected: 0,
         connect(dest) {
           this.connections.push(dest)
           return dest
+        },
+        disconnect() {
+          this.disconnected += 1
         },
       }
       this.filters.push(node)
@@ -122,9 +126,13 @@ function createMockAudioContextClass() {
         connections: [],
         started: 0,
         stopped: 0,
+        disconnected: 0,
         connect(dest) {
           this.connections.push(dest)
           return dest
+        },
+        disconnect() {
+          this.disconnected += 1
         },
         start() {
           this.started += 1
@@ -145,9 +153,13 @@ function createMockAudioContextClass() {
         connections: [],
         started: 0,
         stopped: 0,
+        disconnected: 0,
         connect(dest) {
           this.connections.push(dest)
           return dest
+        },
+        disconnect() {
+          this.disconnected += 1
         },
         start() {
           this.started += 1
@@ -442,6 +454,71 @@ test('speakAudio, getSpeechLevel, and stopSpeech handle lazy init, RMS level, in
   assert.equal(soundscape.getSpeechLevel(), 0)
 
   soundscape.dispose()
+})
+
+test('update short-circuits identical profiles, transient SFX auto-disconnect, and dispose clears all timers', async () => {
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+  soundscape.setEnabled(true)
+  const ctx = instances[0]
+
+  const sceneLowpass = ctx.filters[0]
+  const rainGain = ctx.gains[1]
+  const windFilter = ctx.filters[1]
+  const windGain = ctx.gains[2]
+  const waterGain = ctx.gains[4]
+
+  // First update changes profile -> schedules AudioParam ramps
+  soundscape.update({ weather: 'rain', wet: 1.4, wind: 14, indoor: true, focus: 'home' })
+  const countsAfterFirst = {
+    lowpass: sceneLowpass.frequency.events.length,
+    rain: rainGain.gain.events.length,
+    windHz: windFilter.frequency.events.length,
+    wind: windGain.gain.events.length,
+    water: waterGain.gain.events.length,
+  }
+
+  // Repeated update with identical acoustic parameters -> zero extra AudioParam ramp events
+  soundscape.update({ weather: 'rain', wet: 1.4, wind: 14, indoor: true, focus: 'desk' })
+  assert.equal(sceneLowpass.frequency.events.length, countsAfterFirst.lowpass)
+  assert.equal(rainGain.gain.events.length, countsAfterFirst.rain)
+  assert.equal(windFilter.frequency.events.length, countsAfterFirst.windHz)
+  assert.equal(windGain.gain.events.length, countsAfterFirst.wind)
+  assert.equal(waterGain.gain.events.length, countsAfterFirst.water)
+
+  // Transient ripple & chime disconnect their temporary oscillator and gain nodes onended
+  assert.equal(soundscape.playRipple(0.8), true)
+  const rippleOsc = ctx.oscillators.at(-1)
+  const rippleGain = ctx.gains.at(-1)
+  assert.equal(typeof rippleOsc.onended, 'function')
+  assert.equal(rippleOsc.disconnected, 0)
+  assert.equal(rippleGain.disconnected, 0)
+  rippleOsc.onended()
+  assert.equal(rippleOsc.disconnected, 1)
+  assert.equal(rippleGain.disconnected, 1)
+
+  assert.equal(soundscape.playChime('ink'), true)
+  const chimeOsc = ctx.oscillators.at(-1)
+  const chimeGain = ctx.gains.at(-1)
+  assert.equal(typeof chimeOsc.onended, 'function')
+  chimeOsc.onended()
+  assert.equal(chimeOsc.disconnected, 1)
+  assert.equal(chimeGain.disconnected, 1)
+
+  // Pending speech fadeout timer + storm timers are all cleared on dispose() with no post-dispose callbacks
+  const sampleBase64 = Buffer.from('fake-mp3-audio-bytes').toString('base64')
+  await soundscape.speakAudio(sampleBase64)
+  const speechGain = ctx.gains.at(-1)
+  soundscape.stopSpeech(false)
+  soundscape.update({ weather: 'storm', wet: 3, wind: 20, indoor: false, focus: 'garden' })
+  const sourcesBeforeDispose = ctx.sources.length
+  const gainsBeforeDispose = ctx.gains.length
+
+  soundscape.dispose()
+  await new Promise(resolve => setTimeout(resolve, 160))
+  assert.equal(speechGain.disconnected, 0, 'delayed speech cleanup timer was cancelled on dispose')
+  assert.equal(ctx.sources.length, sourcesBeforeDispose, 'no droplet/thunder timers fired after dispose')
+  assert.equal(ctx.gains.length, gainsBeforeDispose)
 })
 
 test('createSoundscape degrades safely without AudioContext or when AudioContext throws', async () => {

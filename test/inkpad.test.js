@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
   strokeWidth,
+  renderInkSegment,
   renderInkStroke,
   summarizeDrawing,
   createInkPad
@@ -104,11 +105,12 @@ test('summarizeDrawing computes strokeCount, coverage, tone, and summary', () =>
   assert.match(mixed.summary, /2 笔/)
 })
 
-test('createInkPad handles pointer strokes, ink tone, summarize, clear, and dispose', () => {
+test('createInkPad handles incremental pointermove, undo, limits, clear, and dispose', () => {
   const canvas = createMockCanvas()
   const pad = createInkPad(canvas)
   assert.equal(pad.hasInk(), false)
-  assert.ok(canvas.ctx.ops.some(op => op[0] === 'fillRect'))
+  const initialFillRectCount = canvas.ctx.ops.filter(op => op[0] === 'fillRect').length
+  assert.ok(initialFillRectCount > 0)
 
   assert.equal(pad.setInk('cinnabar'), 'cinnabar')
   canvas.emit('pointerdown', { pointerId: 1, button: 0, pointerType: 'pen', clientX: 24, clientY: 36, timeStamp: 100, pressure: 0.6 })
@@ -116,15 +118,46 @@ test('createInkPad handles pointer strokes, ink tone, summarize, clear, and disp
   canvas.emit('pointermove', { pointerId: 1, clientX: 110, clientY: 70, timeStamp: 155, pressure: 0.4 })
   canvas.emit('pointerup', { pointerId: 1, timeStamp: 170 })
 
+  // Incremental pointermove must NOT trigger full-canvas fillRect redraws.
+  assert.equal(canvas.ctx.ops.filter(op => op[0] === 'fillRect').length, initialFillRectCount)
+
   assert.equal(pad.hasInk(), true)
   const strokes = pad.getStrokes()
   assert.equal(strokes.length, 1)
   assert.equal(strokes[0].ink, 'cinnabar')
   assert.equal(strokes[0].points.length, 3)
 
-  const summary = pad.summarize()
-  assert.equal(summary.strokeCount, 1)
-  assert.equal(summary.tone, 'cinnabar')
+  // Draw a second stroke and test undo()
+  pad.setInk('dark')
+  canvas.emit('pointerdown', { pointerId: 1, button: 0, pointerType: 'pen', clientX: 80, clientY: 90, timeStamp: 200 })
+  canvas.emit('pointermove', { pointerId: 1, clientX: 120, clientY: 100, timeStamp: 220 })
+  canvas.emit('pointerup', { pointerId: 1, timeStamp: 240 })
+  assert.equal(pad.getStrokes().length, 2)
+
+  assert.equal(pad.undo(), true)
+  assert.equal(pad.getStrokes().length, 1)
+  assert.equal(pad.undo(), true)
+  assert.equal(pad.hasInk(), false)
+  assert.equal(pad.undo(), false)
+
+  // Verify single-stroke point cap (600) and total stroke cap (120)
+  canvas.emit('pointerdown', { pointerId: 2, button: 0, clientX: 10, clientY: 10, timeStamp: 300 })
+  for (let i = 1; i <= 650; i++) {
+    canvas.emit('pointermove', { pointerId: 2, clientX: 10 + (i % 300) * 3, clientY: 10 + Math.floor(i / 300) * 5, timeStamp: 300 + i * 10 })
+  }
+  canvas.emit('pointerup', { pointerId: 2, timeStamp: 7000 })
+  assert.equal(pad.getStrokes()[0].points.length, 600)
+
+  for (let s = 1; s < 130; s++) {
+    canvas.emit('pointerdown', { pointerId: 3, button: 0, clientX: 20, clientY: 20, timeStamp: 8000 + s * 20 })
+    canvas.emit('pointerup', { pointerId: 3, timeStamp: 8010 + s * 20 })
+  }
+  assert.equal(pad.getStrokes().length, 120)
+
+  // Verify renderInkSegment direct export
+  const segCtx = createMockCtx()
+  renderInkSegment(segCtx, { x: 0, y: 0, t: 0 }, { x: 10, y: 10, t: 16 }, { x: 25, y: 15, t: 32 }, { ink: 'dark' })
+  assert.ok(segCtx.ops.some(op => op[0] === 'quadraticCurveTo'))
 
   pad.clear()
   assert.equal(pad.hasInk(), false)

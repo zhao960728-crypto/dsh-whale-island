@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -629,6 +629,112 @@ test('bridge integrates letter memory, recall, reflection, and backward-compatib
     const afterClear = await bridge.handle({ action: 'memory' })
     assert.equal(afterClear.entries.length, 0)
     assert.equal(afterClear.reflections.length, 0)
+  } finally {
+    bridge.close()
+  }
+})
+
+test('bridge caches api.json atomically, coalesces concurrent weather fetches, and bounds JSON responses to 64KB', async t => {
+  const home = await tempHome(t)
+  let weatherFetchCount = 0
+  let releaseWeather
+  let weatherMode = 'normal'
+  let chatMode = 'normal'
+
+  const bridge = createBridge({
+    home,
+    fetchImpl: async url => {
+      const sUrl = String(url)
+      if (sUrl.startsWith('https://api.open-meteo.com/')) {
+        weatherFetchCount++
+        if (weatherMode === 'inflight') {
+          await new Promise(resolve => { releaseWeather = resolve })
+          return new Response(
+            JSON.stringify({
+              current: { weather_code: 2, temperature_2m: 20.1, wind_speed_10m: 5.5, time: '2025-05-01T12:00' },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        }
+        if (weatherMode === 'oversize-header') {
+          return new Response('{"current":{}}', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'Content-Length': String(80 * 1024) },
+          })
+        }
+        if (weatherMode === 'oversize-body') {
+          return new Response(JSON.stringify({ pad: 'x'.repeat(70 * 1024) }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+      }
+      if (sUrl.endsWith('/chat/completions')) {
+        if (chatMode === 'oversize-body') {
+          return new Response(JSON.stringify({ choices: [{ message: { content: 'y'.repeat(70 * 1024) } }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+      }
+      return new Response('{}', { status: 404 })
+    },
+  })
+
+  try {
+    // 1. Atomic write leaves no .tmp file and updates cache; external edit invalidates cache immediately
+    await bridge.handle({
+      action: 'configure',
+      enabled: true,
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-atomic1234567890',
+      model: 'deepseek-chat',
+    })
+    const files = await readdir(home)
+    assert.equal(files.some(f => f.endsWith('.tmp')), false)
+    assert.equal(bridge.status().model, 'deepseek-chat')
+    assert.equal(bridge.status().model, 'deepseek-chat')
+
+    // External modification with different size/mtime invalidates hot cache
+    const external = JSON.parse(await readFile(join(home, 'api.json'), 'utf8'))
+    external.model = 'deepseek-reasoner-v2'
+    await new Promise(r => setTimeout(r, 25))
+    await writeFile(join(home, 'api.json'), JSON.stringify(external, null, 2), 'utf8')
+    assert.equal(bridge.status().model, 'deepseek-reasoner-v2')
+
+    // 2. Concurrent weather requests for the same city coalesce into 1 fetchImpl call
+    weatherMode = 'inflight'
+    const p1 = bridge.handle({ action: 'weather', city: 'hangzhou' })
+    const p2 = bridge.handle({ action: 'weather', city: 'hangzhou' })
+    await new Promise(r => setTimeout(r, 15))
+    assert.equal(weatherFetchCount, 1)
+    releaseWeather()
+    const [w1, w2] = await Promise.all([p1, p2])
+    assert.equal(w1.ok, true)
+    assert.equal(w2.ok, true)
+    assert.equal(w1.weather, 'cloud')
+    assert.equal(w2.weather, 'cloud')
+    assert.equal(weatherFetchCount, 1)
+
+    // 3. Oversized JSON responses (> 64KB) are rejected safely for both weather and chat
+    weatherMode = 'oversize-header'
+    const bigWeatherHeader = await bridge.handle({ action: 'weather', city: 'suzhou' })
+    assert.equal(bigWeatherHeader.ok, false)
+    assert.equal(bigWeatherHeader.fallback, true)
+    assert.equal(bigWeatherHeader.reason, 'response-too-large')
+
+    weatherMode = 'oversize-body'
+    const bigWeatherBody = await bridge.handle({ action: 'weather', city: 'nanjing' })
+    assert.equal(bigWeatherBody.ok, false)
+    assert.equal(bigWeatherBody.fallback, true)
+    assert.equal(bigWeatherBody.reason, 'response-too-large')
+
+    chatMode = 'oversize-body'
+    const bigChat = await bridge.handle({ action: 'polish', line: '风起檐下。', context: {} })
+    assert.equal(bigChat.ok, false)
+    assert.equal(bigChat.fallback, true)
+    assert.equal(bigChat.reason, 'response-too-large')
+    assert.equal(bigChat.text, '风起檐下。')
   } finally {
     bridge.close()
   }

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createLetterMemory, tokenizeText } from '../lib/memory.js'
@@ -12,13 +13,18 @@ async function tempHome(t) {
   return home
 }
 
-test('tokenizeText produces 2-grams, Hanzi unigrams, and ASCII words', () => {
-  const tokens = tokenizeText('江南水院，喝tea！')
-  assert.ok(tokens.includes('江南'))
-  assert.ok(tokens.includes('南水'))
-  assert.ok(tokens.includes('水院'))
-  assert.ok(tokens.includes('喝'))
-  assert.ok(tokens.includes('tea'))
+test('tokenizeText produces deduplicated 2-grams, Hanzi unigrams, and ASCII words capped at 256', () => {
+  const tokens = tokenizeText('江南水院，江南水院，喝tea tea！')
+  const list = tokens.split(' ')
+  assert.ok(list.includes('江南'))
+  assert.ok(list.includes('南水'))
+  assert.ok(list.includes('水院'))
+  assert.ok(list.includes('喝'))
+  assert.ok(list.includes('tea'))
+  assert.equal(list.length, new Set(list).size)
+
+  const huge = Array.from({ length: 400 }, (_, i) => `word${i}`).join(' ')
+  assert.equal(tokenizeText(huge).split(' ').length, 256)
 })
 
 test('createLetterMemory records, recalls via FTS5 with time decay, and caps at 120 entries', async t => {
@@ -119,5 +125,17 @@ test('createLetterMemory enforces UTC+8 day boundary for reflection, deduplicate
     assert.equal(empty.reflections.length, 0)
   } finally {
     mem.close()
+  }
+
+  const ro = new DatabaseSync(join(home, 'letters.sqlite'), { readOnly: true })
+  try {
+    const indexes = ro
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('idx_correspondence_time', 'idx_reflections_time')")
+      .all()
+      .map(r => r.name)
+      .sort()
+    assert.deepEqual(indexes, ['idx_correspondence_time', 'idx_reflections_time'])
+  } finally {
+    ro.close()
   }
 })
