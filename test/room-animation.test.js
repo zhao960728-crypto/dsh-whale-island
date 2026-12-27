@@ -316,3 +316,51 @@ test('spatial batches conserve geometry and keep transparent surfaces in one dra
   assert.ok(expected.min.distanceTo(actual.min)<1e-6)
   assert.ok(expected.max.distanceTo(actual.max)<1e-6)
 })
+
+test('watering can clears the plant stand and stays away from chin and torso across the full cycle',async t=>{
+  const {pet}=await rig(t)
+  const potNode=pet.items.props.water.node
+  const potMeshes=[]
+  potNode.traverse(obj=>{if(obj.isMesh)potMeshes.push(obj)})
+  assert.ok(potMeshes.length>0)
+  const standBox=new T.Box3(new T.Vector3(2.64,.442,-4.14),new T.Vector3(3.02,.488,-3.80))
+  const potBox=new T.Box3()
+  const v=new T.Vector3()
+  function measurePot(){
+    potNode.updateMatrixWorld(true)
+    potBox.makeEmpty()
+    for(const mesh of potMeshes){
+      const pos=mesh.geometry.attributes.position
+      for(let i=0;i<pos.count;i++){
+        v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
+        potBox.expandByPoint(v)
+      }
+    }
+    return potBox
+  }
+  const m=createMotion()
+  m.select('water')
+  const firstAtWater=advance(m,s=>s.pose==='water')
+  pet.update(firstAtWater,0)
+  const docked=measurePot()
+  assert.ok(Math.abs(docked.min.y-.488)<.002,'docked bottom '+docked.min.y)
+
+  let liftFrames=0,heldFrames=0
+  for(let i=0;i<320;i++){
+    const s=m.tick(step)
+    if(i===210)m.select('welcome')
+    pet.update(s,step)
+    if(s.contact?.id==='water'&&s.contact.lift>.08){
+      const box=measurePot()
+      assert.equal(box.intersectsBox(standBox),false,'pot intersected stand at lift='+s.contact.lift.toFixed(3))
+      liftFrames++
+    }
+    if(s.contact?.id==='water'&&s.contact.lift===1){
+      const box=measurePot()
+      assert.ok(box.max.y<.70,'pot top too high '+box.max.y.toFixed(3))
+      assert.ok(pet.actor.position.z-box.max.z>=.14,'pot too close to torso '+(pet.actor.position.z-box.max.z).toFixed(3))
+      heldFrames++
+    }
+  }
+  assert.ok(liftFrames>40&&heldFrames>40)
+})
