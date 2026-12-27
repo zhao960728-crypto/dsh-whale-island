@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#182f32">
+  <title>小屿 · 江南水院</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./room.css">
+</head>
+<body>
+<main id="home" tabindex="-1" aria-label="听雨斋，江南水院">
+  <canvas id="view" aria-label="拖动环视，滚轮缩放，W A S D 移动。可点选小屿、家具和物件。"></canvas>
+  <div id="chrome" hidden>
+    <header>
+      <button class="glass" id="forecast" aria-controls="climate" aria-expanded="false" title="调整天光和天气">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M4 24 15 13l9 10 6-6 6 6M9 28h21M14 32h11"/><circle cx="25" cy="11" r="2.5"/></svg>
+        <span><b>听雨斋</b><small id="skyLabel"></small></span>
+        <i></i>
+      </button>
+      <div class="toolbar glass">
+        <button id="sound" title="听雨声" aria-label="听雨声" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+        </button>
+        <button id="pause" title="暂停动作" aria-label="暂停动作" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button id="hide" title="净景，轻点画面恢复 (H)" aria-label="隐藏界面">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+        </button>
+        <button id="expand" title="全屏" aria-label="全屏">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="fullIcon" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="sheet" id="climate" hidden aria-label="天光与天气">
+      <div class="row"><h2>天光</h2><select id="city" aria-label="日照城市"></select></div>
+      <div id="times" class="choices" role="group" aria-label="时段"></div>
+      <div class="row"><output for="time" id="clock"></output><input id="time" type="range" min="0" max="1439" step="1" aria-label="北京时间"></div>
+      <small id="solar"></small>
+      <small id="almanac"></small>
+      <div class="row climate-weather-head">
+        <h2>天气</h2>
+        <button type="button" id="liveWeather" aria-pressed="false" title="获取所选城市实况天气">实况</button>
+      </div>
+      <div id="weather" class="choices" role="group" aria-label="场景天气"></div>
+    </section>
+    <div id="angles" class="glass" role="group" aria-label="观察角度" hidden>
+      <button data-angle="follow">跟随</button><button data-angle="front">正面</button>
+      <button data-angle="side">侧面</button><button data-angle="back">背面</button>
+    </div>
+    <div id="pad" aria-label="移动">
+      <button data-key="KeyW" aria-label="前进">↑</button>
+      <button data-key="KeyA" aria-label="左移">←</button>
+      <button data-key="KeyS" aria-label="后退">↓</button>
+      <button data-key="KeyD" aria-label="右移">→</button>
+    </div>
+    <section id="memory" hidden aria-label="小屿的书与信">
+      <div class="leaf-title">
+        <h2 id="leafTitle">檐下</h2>
+        <small id="saveState" role="status"></small>
+        <button id="fold" aria-label="收起，恢复随心" title="收起，恢复随心">×</button>
+      </div>
+      <div id="studies" hidden>
+        <canvas id="postcard" width="768" height="432" role="img" aria-label="小屿最近的一幅水院写生" hidden></canvas>
+        <canvas id="earlier" width="768" height="432" role="img" aria-label="同一处景物，早先的画" hidden></canvas>
+        <button type="button" id="compare" aria-controls="earlier postcard" hidden>看前一幅</button>
+      </div>
+      <p id="personalLine" aria-live="polite"></p>
+      <p id="passage" aria-live="polite"></p>
+      <small id="aside"></small>
+      <div id="replyForm" class="leaf-form" hidden>
+        <textarea id="replyInput" rows="2" maxlength="160" placeholder="写一句给小屿的话…" aria-label="寄给小屿的话"></textarea>
+      </div>
+      <div id="bridgeForm" class="leaf-form" hidden>
+        <label class="leaf-field"><span>接口地址</span><input id="bridgeUrl" type="url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false"></label>
+        <label class="leaf-field"><span>模型名称</span><input id="bridgeModel" type="text" placeholder="deepseek-chat" autocomplete="off" spellcheck="false"></label>
+        <label class="leaf-field"><span>API Key <small id="bridgeKeyHint"></small></span><input id="bridgeKey" type="password" placeholder="留空保留原值" autocomplete="new-password"></label>
+        <div class="leaf-checks">
+          <label class="leaf-check"><input id="bridgeEnabled" type="checkbox"><span>启用润色与回语</span></label>
+          <label class="leaf-check"><input id="bridgeWeatherLive" type="checkbox"><span>允许实况天气</span></label>
+        </div>
+      </div>
+      <div id="paperActions"></div>
+    </section>
+    <footer>
+      <p id="hint" role="status">点信笺看小屿的近况 · H 净景</p>
+      <section id="places" class="sheet" hidden aria-label="房间视角">
+        <h2>屋里走走</h2>
+        <div id="stops" class="choices"></div>
+        <small>W A S D 走动，方向键环视，R 回到全景</small>
+      </section>
+      <section id="motions" class="sheet" hidden aria-label="选择动作">
+        <div class="row"><h2>小屿</h2><small id="thought"></small></div>
+        <div id="actions" class="choices"></div>
+      </section>
+      <nav id="spots" class="glass" aria-label="水院">
+        <button data-id="home" title="全景 (R)">全景</button>
+        <button data-id="xiaoyu">小屿</button>
+        <button data-id="garden">水院</button>
+        <button id="more" aria-controls="places" aria-expanded="false"><span id="position">漫游</span><i></i></button>
+        <button title="选择小屿的动作" id="pose" aria-controls="motions" aria-expanded="false" aria-label="小屿的动作">
+          <span id="dot"></span><span id="actionLabel">随心</span><i></i>
+        </button>
+      </nav>
+    </footer>
+  </div>
+  <aside id="status" role="status">
+    <img id="portrait" alt="" width="140" height="110">
+    <h1>听雨斋</h1>
+    <p id="notice">小屿正在布置水院…</p>
+    <button id="retry" hidden>重新打开</button>
+  </aside>
+</main>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
