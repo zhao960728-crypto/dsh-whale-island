@@ -52,6 +52,8 @@ footer{position:absolute;bottom:max(env(safe-area-inset-bottom),var(--gutter));l
 #teaPresets{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
 .tea-controls{gap:8px;margin-bottom:10px}
 .tea-controls button{flex:1;min-height:34px;font-size:13px;background-color:#ebf8ea14}
+.climate-style-head{margin-top:14px;padding-top:10px;border-top:1px solid #f5e9be24}
+#artStyles{margin-top:8px}
 .climate-guqin-row{margin-top:14px;padding-top:10px;border-top:1px solid #f5e9be24}
 #guqinToggle{min-height:28px;padding:0 10px;font-size:12px;border-radius:9px;background-color:#ebf8ea14;color:var(--muted)}
 #guqinToggle:hover{background-color:#ebf8ea28;color:var(--paper)}

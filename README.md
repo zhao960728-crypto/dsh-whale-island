@@ -81,6 +81,15 @@
 
 1.10 只多留一个开头。它来自小屿主动走完的一段路或亲手照料过的山茶，存档只记对应时间、细节和写法或动作编号。她要在另一天有新的相关经历，才会接着试这半句或这一拍。最近那次经历过去 36 小时，就得重新找机会。换了主意会放下原先的开头。收尾的感受从当时做过的事里还原，最多影响七个自然日。新的念头、原作到期、放下习惯或清空记忆都会结束这段影响。
 
+## 1.16.0 画意滤镜、山茶真生长、离线轻声听、跨机同步与 MCP
+
+- **「画意」风格切换**：在「听雨斋」面板新增「本真 / 水彩 / 水墨」三档实时后处理滤镜（复用既有 `contactPass` 着色器，零额外绘制目标），水墨模式保留灯笼、山茶与红锦鲤的朱砂点彩，同时微调小屿暖瓷 Fresnel 边缘光泽。
+- **L-System 山茶真生长（`botany.js`）**：按真实照料阶段（`stage 0..8`）通过确定性 3D L-System 逐级长出枝干分叉、新叶、花苞与山茶花，并随院中风速轻摇。
+- **全用户可用「轻声听」与空间混响**：环境声景新增室内（木构短混响）/ 水院（开阔轻回声）`ConvolverNode` 湿声混合；「轻声听」在未配置或离线 TTS API 时无缝回退浏览器原生 `speechSynthesis` 中文女声轻语（`speakLocal`），同样驱动小屿微颔首。
+- **跨设备 CRDT 同步（`sync.js`）与标准 MCP Server（`mcp.js`）**：
+  - 「接口」视图新增「跨机同步」：支持配置本机同步目录（如 OneDrive / iCloud / Syncthing 共享文件夹，或 `WHALE_SYNC_DIR`）执行原子读写 `whale-sync.json`；或导出同步包并在另一台设备分片无损 CRDT 合并房间状态与长信记录（SHA-256 校验、幂等可交换）。
+  - 新增零依赖标准 stdio MCP Server（`npm run mcp` 或 `node lib/mcp.js`），向外部桌面/AI 宿主提供 `whale_status`、`whale_letters`、`whale_send_letter`、`whale_export_journal`、`whale_sync_status` 5 个安全工具（绝不暴露 `apiKey`）。
+
 ## 1.15.0 画册翻阅、水院留影、长信恢复与空间声像
 
 - **画册翻阅与「存画笺」**：信笺写生画框支持翻看小屿近 12 幅水院画作（`‹ 1/N ›`），并可点击「存画笺」将当前展示的 768×432 水墨画导出为 PNG；收起或重新打开信笺默认回到最新一幅，仍保留「看原画」对照。
@@ -129,7 +138,24 @@ npm test
 npm pack
 ```
 
-`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`focus.js` 负责烹茶一盏伴读计时与本地纪念册拼装，`gallery.js` 负责画册整理、明信片落款加印与备份分片，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪、古琴清音、提示铃与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气、语音朗读、脱敏纪念册导出与长信备份恢复网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
+`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`focus.js` 负责烹茶一盏伴读计时与本地纪念册拼装，`gallery.js` 负责画册整理、明信片落款加印与备份分片，`botany.js` 负责确定性 L-System 山茶真生长，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、混响、池水涟漪、古琴清音、提示铃与本地/在线语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院，`contact.js` 提供接触阴影与画意滤镜。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务与快照合并，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/sync.js` 负责 SHA-256 校验的 CRDT 跨机同步与目录同步，`lib/mcp.js` 提供标准 stdio MCP 服务（可用 `npm run mcp` 启动），`lib/bridge.js` 负责本机可选 API、实况天气、语音朗读、纪念册导出、备份恢复与同步网桥，`lib/http.js` 是两个入口共用的请求处理。
+
+### MCP 接入示例（stdio）
+
+在支持标准 stdio MCP 的客户端中配置：
+
+```json
+{
+  "mcpServers": {
+    "whale-island": {
+      "command": "node",
+      "args": ["e:/Users/Administrator/Desktop/A/DS/dsh-whale-island/lib/mcp.js"]
+    }
+  }
+}
+```
+
+如需指定自定义存档或同步目录，可在 `env` 中传入绝对路径 `WHALE_ISLAND_HOME` 与 `WHALE_SYNC_DIR`。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
 
 生成 Windows x64 独立版时先构建页面。用 PowerShell 调用 `tools/package-windows.ps1`，传入 `-NodeExe`、对应的完整 `-NodeLicense` 和新目录 `-Destination`。启动器用系统的 .NET Framework 编译器构建。独立版只需应用文件和对应运行时，存档在应用目录之外。
 
@@ -146,5 +172,6 @@ npm pack
 - [OpenFish](https://github.com/Eas00000n/OpenFish/blob/main/src/life/body.ts#L153-L190) 的身体状态和[大肥鱼房子模板](https://github.com/sh2234113/feiyu-room-template/blob/main/src/garden-autonomy.js#L13-L35) 对休息、人工打断和照料时机的处理。
 - 1.13.0 交互与视觉参考思路：kijkdoos（微缩水院互动观察）、TalkingHead（音频电平驱动角色微颔首）、mame / hicortex（FTS5 长短期记忆召回与跨日印象沉淀）、xuan-paper-ink-lab / perfect-freehand（速度压感笔锋、生宣微渗墨与飞白质感）、rain-shader（玻璃窗雨滴下滑着色器）、threejs-fireflies（单批粒子流萤）与 three-good-godrays（透门柔光锥效果）。
 - 1.15.0 视觉与音频参考思路：Leonxlnx/sakura-realm（花瓣与竹叶旋转飘落着色器）与 oliverdon/spatial（Web Audio StereoPannerNode 空间声像定位）。
+- 1.16.0 架构、图形与同步参考思路：craftzdog/ghibli-style-shader、spite/genuary-2022、ZaneAtega/Three-js-Anime-Shader（水彩/水墨后处理与暖色边缘光泽）、jmanasseh29/the-garden、SkyeShark/SeedThree（确定性 L-System 植物生长）、vlcn-io/cr-sqlite、automerge/automerge-repo（CRDT 幂等合并与目录同步）、notthetup/auralizr（程序化脉冲响应混响）、fiorastudio/buddy 与 modelcontextprotocol/ext-apps（标准 stdio MCP 工具暴露）。
 
 以上项目用于设计参考。小屿和水院沿用鲸屿原有资产，第三方代码与材质见 [来源与许可](./NOTICE.md)，项目开源协议见 [LICENSE](./LICENSE)。

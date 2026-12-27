@@ -14,7 +14,7 @@ $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $compiler -PathType Leaf)){throw '需要 Windows 的 .NET Framework C# 编译器。'}
 & $node -e "if(process.platform!=='win32'||process.arch!=='x64')process.exit(1);require('node:sqlite')"
 if($LASTEXITCODE){throw '请使用包含 node:sqlite 的 64 位 Windows Node.js。'}
-$files=@('鲸屿-江南水院-3D.html','lib/standalone.js','lib/archive.js','lib/bridge.js','lib/memory.js','lib/http.js','lib/room/life.js','lib/room/rhythm.js','lib/room/character.js','lib/room/leisure.js','lib/room/hope.js','lib/room/interests.js','lib/room/notebook.js','NOTICE.md')
+$files=@('鲸屿-江南水院-3D.html','lib/standalone.js','lib/archive.js','lib/bridge.js','lib/memory.js','lib/sync.js','lib/http.js','lib/room/life.js','lib/room/rhythm.js','lib/room/character.js','lib/room/leisure.js','lib/room/hope.js','lib/room/interests.js','lib/room/notebook.js','NOTICE.md')
 $pkg=Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $app=Join-Path $target 'app'
 $bin=Join-Path $app 'runtime'

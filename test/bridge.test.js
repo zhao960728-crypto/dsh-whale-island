@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { MessageChannel } from 'node:worker_threads'
 import { createBridge } from '../lib/bridge.js'
+import { createArchive } from '../lib/archive.js'
 import { openIsland } from '../lib/standalone.js'
 import { apply } from '../lib/index.js'
 
@@ -29,6 +30,7 @@ test('bridge stores api.json in isolated home, masks keys, preserves/clears key,
     ttsEnabled: false,
     ttsModel: 'tts-1',
     ttsVoice: 'nova',
+    syncDir: '',
     maskedKey: '',
   })
   assert.equal(Object.hasOwn(initial, 'apiKey'), false)
@@ -876,6 +878,67 @@ test('bridge export_backup and import_backup round-trip over handle and HTTP 400
     })
   } finally {
     bridgeA.close()
+    await serverB.close()
+  }
+})
+
+test('bridge supports syncDir, sync_export, sync_import, and sync_dir over handle and HTTP', async t => {
+  const homeA = await tempHome(t)
+  const homeB = await tempHome(t)
+  const syncDir = await mkdtemp(join(tmpdir(), 'whale-bridge-sync-'))
+  t.after(() => rm(syncDir, { recursive: true, force: true }))
+  const now = Date.UTC(2026, 2, 10, 4, 0, 0)
+  const archA = createArchive({ home: homeA, clock: () => now })
+  const bridgeA = createBridge({ home: homeA, clock: () => now, archive: archA })
+  const serverB = await openIsland({ home: homeB, clock: () => now })
+
+  try {
+    archA.update({ type: 'read', base: 0, page: 0, sky: 'sun' })
+    await bridgeA.handle({
+      action: 'record_letter',
+      userText: '惊蛰桃树开芽了吗？',
+      replyText: '墙角已经有两三点红苞。',
+      weather: 'sun',
+      term: '惊蛰',
+    })
+
+    // Relative / traversal syncDir rejected
+    const badCfg = await bridgeA.handle({ action: 'configure', syncDir: '../outside' })
+    assert.equal(badCfg.ok, false)
+    assert.equal(badCfg.reason, 'invalid-sync-dir')
+
+    const okCfg = await bridgeA.handle({ action: 'configure', syncDir })
+    assert.equal(okCfg.ok, true)
+    assert.equal(okCfg.syncDir, syncDir)
+
+    const exp = await bridgeA.handle({ action: 'sync_export' })
+    assert.equal(exp.ok, true)
+    assert.equal(exp.filename, '鲸屿同步包-2026-03-10.json')
+
+    const postB = body =>
+      fetch(new URL('./bridge', serverB.url), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Whale-Island': '1' },
+        body: JSON.stringify(body),
+      })
+
+    const badImport = await postB({ action: 'sync_import', bundle: { schema: 1, kind: 'wrong' } })
+    assert.equal(badImport.status, 400)
+    assert.equal((await badImport.json()).reason, 'invalid-sync')
+
+    const okImport = await postB({ action: 'sync_import', bundle: exp.bundle })
+    assert.equal(okImport.status, 200)
+    const impJson = await okImport.json()
+    assert.equal(impJson.ok, true)
+    assert.equal(impJson.roomChanged, true)
+    assert.equal(impJson.importedEntries, 1)
+
+    const dirRes = await bridgeA.handle({ action: 'sync_dir' })
+    assert.equal(dirRes.ok, true)
+    assert.equal(dirRes.syncDir, syncDir)
+  } finally {
+    bridgeA.close()
+    archA.close()
     await serverB.close()
   }
 })

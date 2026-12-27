@@ -51,6 +51,14 @@
         <button type="button" id="liveWeather" aria-pressed="false" title="获取所选城市实况天气">实况</button>
       </div>
       <div id="weather" class="choices" role="group" aria-label="场景天气"></div>
+      <div class="row climate-style-head" id="artStyleRow">
+        <h2>画意</h2>
+      </div>
+      <div id="artStyles" class="choices" role="group" aria-label="画面风格">
+        <button type="button" data-style="natural" aria-pressed="true">本真</button>
+        <button type="button" data-style="watercolor" aria-pressed="false">水彩</button>
+        <button type="button" data-style="inkwash" aria-pressed="false">水墨</button>
+      </div>
       <div class="row climate-guqin-row">
         <small>听雨声伴清音</small>
         <button type="button" id="guqinToggle" aria-pressed="false" title="听雨时偶拨一两声古琴泛音">古琴泛音</button>
@@ -124,7 +132,9 @@
           <label class="leaf-field"><span>语音模型</span><input id="bridgeTtsModel" type="text" placeholder="tts-1" autocomplete="off" spellcheck="false"></label>
           <label class="leaf-field"><span>音色</span><input id="bridgeTtsVoice" type="text" placeholder="nova" autocomplete="off" spellcheck="false"></label>
         </div>
+        <label class="leaf-field"><span>跨机同步目录</span><input id="bridgeSyncDir" type="text" placeholder="如 OneDrive / iCloud / Syncthing 目录绝对路径" autocomplete="off" spellcheck="false"></label>
         <input id="backupFile" type="file" accept="application/json,.json" hidden>
+        <input id="syncFile" type="file" accept="application/json,.json" hidden>
       </div>
       <div id="paperActions"></div>
     </section>
