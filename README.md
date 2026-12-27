@@ -79,6 +79,13 @@
 
 1.10 只多留一个开头。它来自小屿主动走完的一段路或亲手照料过的山茶，存档只记对应时间、细节和写法或动作编号。她要在另一天有新的相关经历，才会接着试这半句或这一拍。最近那次经历过去 36 小时，就得重新找机会。换了主意会放下原先的开头。收尾的感受从当时做过的事里还原，最多影响七个自然日。新的念头、原作到期、放下习惯或清空记忆都会结束这段影响。
 
+## 1.13.0 长信记忆、宣纸落墨、水院互动与轻声朗读
+
+- **长信记忆与长期印象**　在同目录独立的 `letters.sqlite`（`node:sqlite` + 内置 FTS5）中按时间保存往来短笺与宣纸落墨（不改动 `xiaoyu.sqlite` 结构），支持中文 2-gram 召回、跨自然日轻提炼长期印象，以及在「寄一语」与读信中低调呈现回忆；可在「接口 → 清空长信记忆」随时清空。
+- **宣纸落墨（`inkpad.js`）与镇纸小物**　信笺新增「落墨」子视图，提供焦墨、淡墨、朱砂三色与速度压感锥度、生宣微渗墨及飞白质感画板；递出后小屿根据笔画与留白回应，并在书案左角生出第 5 件留痕小物「宣纸镇纸」。
+- **重逢一语与轻声朗读（TTS）**　离开超过两小时再次打开水院时（且未覆盖新鲜念头），结合节气与天气轻柔问候；若在「接口」中开启「启用轻声朗读」（支持自定义语音模型与音色），可点击「轻声听」由本机网桥调用兼容 `/audio/speech` 接口并通过 Web Audio 驱动小屿微颔首与气息律动，关闭信笺即停。
+- **点水涟漪、放水灯、窗雨与夏夜流萤**　轻点池面激起衰减同心涟漪、清脆水滴声与锦鲤游近；夜色或落日时可通过底栏「放水灯」或池面轻点放流最多 3 盏荷花纸灯（32 秒自动渐隐回收）并伴竹风铃声；雨雪窗格滑落雨滴、夏夜荷池萤火虫与晴日清晨/黄昏透门柔光柱均按天色条件轻柔显现。
+
 ## 1.12.0 水院新景与可选网桥
 
 - **节气物候与四季天色**　按北京时间与太阳视黄经推算二十四节气与七十二候。顶栏与「听雨斋 → 天光」面板展示当前节气与物候，写生题款旁落有极淡小楷节气与候别，天光、雾气与色调随四时温和微调。
@@ -89,7 +96,7 @@
 
 - **放下习惯**　「读信 → 整理记忆 → 放下习惯」，确认后保留书签、画作、山茶和已经开始的取景、照料或散步，清除共同活动、看鱼记录、试舞、短句、没接完的片段、过去的偏好和以后的打算，让小屿从新的经历重新养成习惯。
 - **清空记忆**　同一处选择「清空记忆」并确认，两边同时重置书签、经历和习惯。此后继续活动会形成新的记录。
-- **备份**　退出 DSH NEXT，关掉所有独立版页面，等约 15 秒让本机进程退出，再复制整个 `.whale-island` 文件夹。自定义目录可在两个进程启动前设置相同的绝对路径 `WHALE_ISLAND_HOME`。请使用本机磁盘。如启用了本机 API 网桥，接口配置单独保存在同目录下的 `api.json`（权限 `0600`，也可通过 `WHALE_API_BASE`、`WHALE_API_KEY`、`WHALE_API_MODEL` 环境变量提供回退），密钥不写入 SQLite 存档，也不向浏览器端下发。
+- **备份**　退出 DSH NEXT，关掉所有独立版页面，等约 15 秒让本机进程退出，再复制整个 `.whale-island` 文件夹。自定义目录可在两个进程启动前设置相同的绝对路径 `WHALE_ISLAND_HOME`。请使用本机磁盘。如启用了本机 API 网桥，接口配置单独保存在同目录下的 `api.json`（权限 `0600`，也可通过 `WHALE_API_BASE`、`WHALE_API_KEY`、`WHALE_API_MODEL` 环境变量提供回退），往来短笺与长期印象保存在独立的 `letters.sqlite`，密钥不写入 SQLite 存档，也不向浏览器端下发。
 - **连接**　每次独立启动都会生成临时的本机地址，仅监听 `127.0.0.1`。关闭最后一个页面后自动退出。下次请重新打开启动器。DSH 端由宿主认证，存档读写与网桥调用只允许所有者。两边只传递规定的动作，旧窗口不能把过期的整份记录写回。
 
 ## 画面操作
@@ -104,7 +111,7 @@ npm test
 npm pack
 ```
 
-`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句与本地回语，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 SQLite 事务，`lib/bridge.js` 负责本机可选 API 与实况天气网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
+`lib/room/` 保存小屿、水院和交互源码。`life.js` 定义共同记忆，`interests.js` 负责个人经历与成长，`rhythm.js` 从实际完成的经历判断习惯、去处与活动顺序，`character.js` 根据经历的结果更新性格倾向与写生心愿，`leisure.js` 从实际经历里找出新的兴致，`hope.js` 记录她想怎么接续一句话或一段舞，`plans.js` 结合心情和近期经历安排下一步，`almanac.js` 推算二十四节气与七十二候，`phrasing.js` 与 `voice.js` 处理她的日常说法、时令短句、重逢一语、落墨回应与本地回语，`inkpad.js` 提供生宣压感毛笔手写板，`keepsakes.js` 派生并绘制水院留痕小物，`soundscape.js` 合成室内外环境声景、池水涟漪与语音电平分析，`pond.js` 判断能否看清锦鲤，`notebook.js` 串起观察、猜想和画作。`wishes.js` 选择想做的事，`sketch.js` 绘制水院。`behavior.js` 和 `motion.js` 决定动作，`companion.js` 连接场景与信笺。`lib/archive.js` 负责 `xiaoyu.sqlite` 事务，`lib/memory.js` 负责 `letters.sqlite` FTS5 短笺与印象检索，`lib/bridge.js` 负责本机可选 API、实况天气与语音网桥，`lib/http.js` 是两个入口共用的请求处理。`lib/standalone.js` 可以带 `--no-open` 启动。`lib/index.js` 和 `lib/client.js` 负责 DSH 接入，使用 `/dsh-whale-island/room/index.html`、`/dsh-whale-island/room/life` 和 `/dsh-whale-island/room/bridge` 三个地址。
 
 生成 Windows x64 独立版时先构建页面。用 PowerShell 调用 `tools/package-windows.ps1`，传入 `-NodeExe`、对应的完整 `-NodeLicense` 和新目录 `-Destination`。启动器用系统的 .NET Framework 编译器构建。独立版只需应用文件和对应运行时，存档在应用目录之外。
 
@@ -119,5 +126,6 @@ npm pack
 - [大肥鱼生活系统 2.8.6](https://github.com/minedalang/dsh-dafeiyu-life/blob/main/docs/release/RELEASE_NOTES_v2.8.6.md#L34-L36) 的生活接续与[分日成长依据](https://github.com/minedalang/dsh-dafeiyu-life/blob/main/lib/life-growth-attribution.mjs#L8-L12)。
 - [dsh-fish](https://github.com/mochi-fish/dsh-fish/blob/main/README.md#L154-L161) 的经历如何改变判断，以及原文与阅读位置。
 - [OpenFish](https://github.com/Eas00000n/OpenFish/blob/main/src/life/body.ts#L153-L190) 的身体状态和[大肥鱼房子模板](https://github.com/sh2234113/feiyu-room-template/blob/main/src/garden-autonomy.js#L13-L35) 对休息、人工打断和照料时机的处理。
+- 1.13.0 交互与视觉参考思路：kijkdoos（微缩水院互动观察）、TalkingHead（音频电平驱动角色微颔首）、mame / hicortex（FTS5 长短期记忆召回与跨日印象沉淀）、xuan-paper-ink-lab / perfect-freehand（速度压感笔锋、生宣微渗墨与飞白质感）、rain-shader（玻璃窗雨滴下滑着色器）、threejs-fireflies（单批粒子流萤）与 three-good-godrays（透门柔光锥效果）。
 
 以上项目用于设计参考。小屿和水院沿用鲸屿原有资产，第三方代码与材质见 [来源与许可](./NOTICE.md)。

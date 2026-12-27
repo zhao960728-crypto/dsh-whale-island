@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-island",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "description": "鲸屿 · 和小屿一起生活的江南水院，独立版与 DSH 插件共用本机存档。",
   "type": "module",
@@ -26,6 +26,7 @@
     "lib/client.js",
     "lib/archive.js",
     "lib/bridge.js",
+    "lib/memory.js",
     "lib/http.js",
     "lib/standalone.js",
     "lib/room/life.js",
@@ -40,6 +41,7 @@
     "lib/room/keepsakes.js",
     "lib/room/voice.js",
     "lib/room/soundscape.js",
+    "lib/room/inkpad.js",
     "cordis.patch.yml",
     "鲸屿-江南水院-3D.html",
     "README.md",

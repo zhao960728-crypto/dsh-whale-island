@@ -69,8 +69,19 @@
       <p id="personalLine" aria-live="polite"></p>
       <p id="passage" aria-live="polite"></p>
       <small id="aside"></small>
+      <div id="letterMemory" hidden></div>
       <div id="replyForm" class="leaf-form" hidden>
+        <label class="sr-only" for="replyInput">寄给小屿的话</label>
         <textarea id="replyInput" rows="2" maxlength="160" placeholder="写一句给小屿的话…" aria-label="寄给小屿的话"></textarea>
+      </div>
+      <div id="inkForm" class="leaf-form" hidden>
+        <div class="ink-tools" role="group" aria-label="墨色选择">
+          <button type="button" class="ink-swatch" data-ink="dark" aria-pressed="true">焦墨</button>
+          <button type="button" class="ink-swatch" data-ink="light" aria-pressed="false">淡墨</button>
+          <button type="button" class="ink-swatch" data-ink="cinnabar" aria-pressed="false">朱砂</button>
+          <button type="button" id="inkClear">清纸</button>
+        </div>
+        <canvas id="inkCanvas" width="520" height="300" aria-label="宣纸手写画板"></canvas>
       </div>
       <div id="bridgeForm" class="leaf-form" hidden>
         <label class="leaf-field"><span>接口地址</span><input id="bridgeUrl" type="url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false"></label>
@@ -79,6 +90,11 @@
         <div class="leaf-checks">
           <label class="leaf-check"><input id="bridgeEnabled" type="checkbox"><span>启用润色与回语</span></label>
           <label class="leaf-check"><input id="bridgeWeatherLive" type="checkbox"><span>允许实况天气</span></label>
+          <label class="leaf-check"><input id="bridgeTtsEnabled" type="checkbox"><span>启用轻声朗读</span></label>
+        </div>
+        <div class="leaf-row2">
+          <label class="leaf-field"><span>语音模型</span><input id="bridgeTtsModel" type="text" placeholder="tts-1" autocomplete="off" spellcheck="false"></label>
+          <label class="leaf-field"><span>音色</span><input id="bridgeTtsVoice" type="text" placeholder="nova" autocomplete="off" spellcheck="false"></label>
         </div>
       </div>
       <div id="paperActions"></div>
@@ -98,6 +114,7 @@
         <button data-id="home" title="全景 (R)">全景</button>
         <button data-id="xiaoyu">小屿</button>
         <button data-id="garden">水院</button>
+        <button id="lantern" title="在池面放一盏荷花灯" hidden>放水灯</button>
         <button id="more" aria-controls="places" aria-expanded="false"><span id="position">漫游</span><i></i></button>
         <button title="选择小屿的动作" id="pose" aria-controls="motions" aria-expanded="false" aria-label="小屿的动作">
           <span id="dot"></span><span id="actionLabel">随心</span><i></i>

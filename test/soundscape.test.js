@@ -26,6 +26,10 @@ function createMockAudioContextClass() {
         this.value = v
         events.push({ type: 'linearRamp', v, t })
       },
+      exponentialRampToValueAtTime(v, t) {
+        this.value = v
+        events.push({ type: 'exponentialRamp', v, t })
+      },
     }
   }
 
@@ -41,7 +45,11 @@ function createMockAudioContextClass() {
       this.filters = []
       this.sources = []
       this.oscillators = []
+      this.analysers = []
       this.buffers = []
+      this.decodeCalls = []
+      this.decodeShouldReject = false
+      this.analyserAmplitude = 0.22
       instances.push(this)
     }
 
@@ -150,6 +158,43 @@ function createMockAudioContextClass() {
       }
       this.oscillators.push(node)
       return node
+    }
+
+    createAnalyser() {
+      const ctx = this
+      const node = {
+        kind: 'analyser',
+        fftSize: 256,
+        connections: [],
+        disconnected: 0,
+        connect(dest) {
+          this.connections.push(dest)
+          return dest
+        },
+        disconnect() {
+          this.disconnected += 1
+        },
+        getFloatTimeDomainData(arr) {
+          for (let i = 0; i < arr.length; i++) {
+            arr[i] = ctx.analyserAmplitude * Math.sin(i * 0.25)
+          }
+        },
+        getByteTimeDomainData(arr) {
+          for (let i = 0; i < arr.length; i++) {
+            arr[i] = Math.round(128 + 127 * ctx.analyserAmplitude * Math.sin(i * 0.25))
+          }
+        },
+      }
+      this.analysers.push(node)
+      return node
+    }
+
+    decodeAudioData(arrayBuffer) {
+      this.decodeCalls.push(arrayBuffer)
+      if (this.decodeShouldReject) {
+        return Promise.reject(new Error('decode failed'))
+      }
+      return Promise.resolve({ duration: 0.5, length: 22050, sampleRate: 44100 })
     }
   }
 
@@ -296,12 +341,120 @@ test('createSoundscape initializes lazily, fades over 0.6s, responds to hidden a
   assert.equal(ctx.closed, 1)
 })
 
-test('createSoundscape degrades safely without AudioContext or when AudioContext throws', () => {
+test('playRipple and playChime respect enabled/hidden state, throttle bursts, and synthesize expected tones', async () => {
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+
+  // Disabled: no-op, does not create AudioContext
+  assert.equal(soundscape.playRipple(0.8), false)
+  assert.equal(soundscape.playChime('ink'), false)
+  assert.equal(instances.length, 0)
+
+  soundscape.setEnabled(true)
+  const ctx = instances[0]
+  const baseOscCount = ctx.oscillators.length
+
+  // Hidden: gated cleanly
+  soundscape.update({ hidden: true })
+  assert.equal(soundscape.playRipple(0.9), false)
+  assert.equal(soundscape.playChime('lantern'), false)
+  assert.equal(ctx.oscillators.length, baseOscCount)
+
+  // Visible + enabled: playRipple creates upward-chirping oscillator and throttles immediate repeat
+  soundscape.update({ hidden: false })
+  assert.equal(soundscape.playRipple(0.8), true)
+  assert.equal(ctx.oscillators.length, baseOscCount + 1)
+  const rippleOsc = ctx.oscillators.at(-1)
+  const freqEvents = rippleOsc.frequency.events
+  assert.ok(freqEvents.length >= 2)
+  assert.ok(freqEvents[1].v > freqEvents[0].v, 'ripple frequency rises upward')
+  assert.equal(soundscape.playRipple(0.8), false, 'immediate repeat is throttled')
+
+  // playChime supports both 'ink' and 'lantern'
+  assert.equal(soundscape.playChime('ink'), true)
+  const afterInkCount = ctx.oscillators.length
+  assert.ok(afterInkCount > baseOscCount + 1)
+
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(soundscape.playChime('lantern'), true)
+  assert.ok(ctx.oscillators.length > afterInkCount)
+
+  soundscape.dispose()
+})
+
+test('speakAudio, getSpeechLevel, and stopSpeech handle lazy init, RMS level, interruption, and errors', async () => {
+  const { MockAudioContext, instances } = createMockAudioContextClass()
+  const soundscape = createSoundscape(MockAudioContext)
+
+  // Idle speech level is 0
+  assert.equal(soundscape.getSpeechLevel(), 0)
+
+  const sampleBase64 = Buffer.from('fake-mp3-audio-bytes').toString('base64')
+
+  // speakAudio lazily creates AudioContext even while ambient soundscape is disabled
+  const played = await soundscape.speakAudio(sampleBase64)
+  assert.equal(played, true)
+  assert.equal(soundscape.enabled, false)
+  assert.equal(instances.length, 1)
+
+  const ctx = instances[0]
+  assert.equal(ctx.resumed, 1)
+  assert.equal(ctx.decodeCalls.length, 1)
+  assert.ok(ctx.decodeCalls[0] instanceof ArrayBuffer)
+  assert.equal(ctx.analysers.length, 1)
+  assert.equal(ctx.gains[0].gain.value, 0, 'ambient master gain stays muted')
+
+  const speechSource1 = ctx.sources.at(-1)
+  assert.equal(speechSource1.started, 1)
+
+  // RMS speech level rises into (0, 1] while active
+  const level1 = soundscape.getSpeechLevel()
+  const level2 = soundscape.getSpeechLevel()
+  assert.ok(level1 > 0 && level1 <= 1)
+  assert.ok(level2 >= level1 && level2 <= 1)
+
+  // New speakAudio interrupts previous speech cleanly
+  const played2 = await soundscape.speakAudio(`data:audio/mpeg;base64,${sampleBase64}`)
+  assert.equal(played2, true)
+  assert.equal(speechSource1.stopped, 1)
+  const speechSource2 = ctx.sources.at(-1)
+  assert.notEqual(speechSource2, speechSource1)
+  assert.ok(soundscape.getSpeechLevel() > 0)
+
+  // Natural onended resets level to 0
+  speechSource2.onended()
+  assert.equal(soundscape.getSpeechLevel(), 0)
+
+  // stopSpeech immediately stops active playback and resets level to 0
+  await soundscape.speakAudio(sampleBase64)
+  const speechSource3 = ctx.sources.at(-1)
+  assert.ok(soundscape.getSpeechLevel() > 0)
+  soundscape.stopSpeech()
+  assert.equal(speechSource3.stopped, 1)
+  assert.equal(soundscape.getSpeechLevel(), 0)
+
+  // Invalid base64 or decodeAudioData rejection degrades gracefully without throwing
+  assert.equal(await soundscape.speakAudio('!!!not-base64!!!'), false)
+  assert.equal(soundscape.getSpeechLevel(), 0)
+
+  ctx.decodeShouldReject = true
+  assert.equal(await soundscape.speakAudio(sampleBase64), false)
+  assert.equal(soundscape.getSpeechLevel(), 0)
+
+  soundscape.dispose()
+})
+
+test('createSoundscape degrades safely without AudioContext or when AudioContext throws', async () => {
   const noCtx = createSoundscape(undefined)
   assert.equal(noCtx.enabled, false)
   assert.equal(noCtx.toggle(), false)
   assert.equal(noCtx.setEnabled(true), false)
   assert.equal(noCtx.enabled, false)
+  assert.equal(noCtx.playRipple(0.8), false)
+  assert.equal(noCtx.playChime('ink'), false)
+  assert.equal(noCtx.getSpeechLevel(), 0)
+  assert.equal(await noCtx.speakAudio('AAAA'), false)
+  noCtx.stopSpeech()
   const p = noCtx.update({ weather: 'storm', indoor: false, hidden: true })
   assert.equal(p.weather, 'storm')
   noCtx.dispose()
@@ -313,6 +466,11 @@ test('createSoundscape degrades safely without AudioContext or when AudioContext
   assert.equal(broken.enabled, false)
   assert.equal(broken.setEnabled(true), false)
   assert.equal(broken.toggle(), false)
+  assert.equal(broken.playRipple(0.8), false)
+  assert.equal(broken.playChime('lantern'), false)
+  assert.equal(broken.getSpeechLevel(), 0)
+  assert.equal(await broken.speakAudio('AAAA'), false)
+  broken.stopSpeech()
   broken.update({ weather: 'rain' })
   broken.dispose()
 })

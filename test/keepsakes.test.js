@@ -126,15 +126,30 @@ test('deriveKeepsakes returns empty for fresh archive and unlocks each keepsake 
   for (const item of all) {
     assert.ok(item.id && item.name && item.spot && item.summary && item.detail && item.dateText)
   }
+
+  // Optional letters / inkpad notes unlock the 5th keepsake ('inknote').
+  const withLetters = deriveKeepsakes({
+    ...r,
+    letters: {
+      entries: [{ userText: '窗外雨声正好', replyText: '刚沏了一壶茶。', source: 'ink', createdAt: t0 + 5 * day }]
+    }
+  })
+  assert.equal(withLetters.length, 5)
+  const inknote = withLetters.find(k => k.id === 'inknote')
+  assert.ok(inknote)
+  assert.equal(inknote.name, '宣纸镇纸')
+  assert.equal(inknote.spot, '书案左角')
+  assert.equal(inknote.dateText, '2026年5月10日')
+  assert.match(inknote.summary, /宣纸留墨/)
 })
 
-test('createKeepsakeLayer creates 4 tagged meshes hidden by default and syncs visibility cleanly', () => {
+test('createKeepsakeLayer creates 5 tagged meshes hidden by default and syncs visibility cleanly', () => {
   const scene = new T.Scene()
   const layer = createKeepsakeLayer(scene)
 
   assert.ok(scene.children.includes(layer.group))
-  assert.equal(layer.targets.length, 4)
-  assert.deepEqual(layer.targets.map(t => t.userData.keepsake).sort(), ['bookmark', 'pebble', 'petal', 'scroll'])
+  assert.equal(layer.targets.length, 5)
+  assert.deepEqual(layer.targets.map(t => t.userData.keepsake).sort(), ['bookmark', 'inknote', 'pebble', 'petal', 'scroll'])
 
   for (const target of layer.targets) {
     assert.equal(target.visible, false)
@@ -143,11 +158,12 @@ test('createKeepsakeLayer creates 4 tagged meshes hidden by default and syncs vi
     })
   }
 
-  layer.sync([{ id: 'petal' }, { id: 'scroll' }])
+  layer.sync([{ id: 'petal' }, { id: 'scroll' }, { id: 'inknote' }])
   assert.equal(layer.targets.find(t => t.userData.keepsake === 'petal').visible, true)
   assert.equal(layer.targets.find(t => t.userData.keepsake === 'pebble').visible, false)
   assert.equal(layer.targets.find(t => t.userData.keepsake === 'bookmark').visible, false)
   assert.equal(layer.targets.find(t => t.userData.keepsake === 'scroll').visible, true)
+  assert.equal(layer.targets.find(t => t.userData.keepsake === 'inknote').visible, true)
 
   // Verify raycaster picking resolves userData.keepsake on visible targets.
   const pebbleTarget = layer.targets.find(t => t.userData.keepsake === 'pebble')

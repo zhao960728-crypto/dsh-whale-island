@@ -6,9 +6,17 @@ import {
   createWeave,
   pickVariant,
   localReply,
-  seasonalWhisper
+  seasonalWhisper,
+  reunionLine,
+  inkReply
 } from '../lib/room/phrasing.js'
-import { reading, seasonalAside, replyFallback } from '../lib/room/voice.js'
+import {
+  reading,
+  seasonalAside,
+  replyFallback,
+  reunionLine as voiceReunionLine,
+  inkReply as voiceInkReply
+} from '../lib/room/voice.js'
 import { emptyLife } from '../lib/room/life.js'
 import { emptyInterests, profile } from '../lib/room/interests.js'
 import { emptyCharacter } from '../lib/room/character.js'
@@ -156,6 +164,33 @@ test('voice.js exports seasonalAside, replyFallback, and reading compatibly', ()
   const reply = replyFallback('下雨了，喝口热茶吧', p, sky, almanac)
   assert.ok(reply.length > 0)
   assert.match(reply, /雨|茶|霜降|瓦|窗/)
+
+  const recalledReply = replyFallback('外面还在下雨吗', p, sky, almanac, {
+    matches: [{ userText: '上次听雨煮茶很舒服', replyText: '檐下滴水很有节奏。' }],
+    reflections: []
+  })
+  assert.match(recalledReply, /上次听雨煮茶/)
+  assert.equal(voiceReunionLine, reunionLine)
+  assert.equal(voiceInkReply, inkReply)
+})
+
+test('reunionLine and inkReply stay quiet, natural, and responsive to duration and brushwork', () => {
+  const shortStay = reunionLine(3 * 3600000, { term: '白露' }, 'sun', 2)
+  const overnight = reunionLine(18 * 3600000, { term: '白露' }, 'cloud', 2)
+  const multiDay = reunionLine(4 * 86400000, { term: '白露' }, 'rain', 2)
+  const longAway = reunionLine(12 * 86400000, { term: '白露' }, 'mist', 2)
+  for (const line of [shortStay, overnight, multiDay, longAway]) {
+    assert.ok(line.length > 0)
+    assert.doesNotMatch(line, /怎么才来|快点|怪你/)
+  }
+  assert.notEqual(shortStay, longAway)
+
+  const blankReply = inkReply({ strokeCount: 0, coverage: 0, tone: 'empty' }, { term: '小寒' }, 'snow', 5)
+  const cinnabarReply = inkReply({ strokeCount: 2, coverage: 0.04, tone: 'cinnabar' }, { term: '小寒' }, 'sun', 5)
+  const denseReply = inkReply({ strokeCount: 9, coverage: 0.48, tone: 'mixed' }, { term: '小寒' }, 'rain', 5)
+  assert.match(blankReply, /素纸|落笔|纸白/)
+  assert.match(cinnabarReply, /朱砂|山茶|留白|风/)
+  assert.match(denseReply, /满实|意绪|专注|腕/)
 })
 
 test('phrasing.js and voice.js comply with build.test.js static constraints', async () => {

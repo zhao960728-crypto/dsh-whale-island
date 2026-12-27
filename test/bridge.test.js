@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -26,9 +26,13 @@ test('bridge stores api.json in isolated home, masks keys, preserves/clears key,
     baseUrl: '',
     model: '',
     weatherLive: true,
+    ttsEnabled: false,
+    ttsModel: 'tts-1',
+    ttsVoice: 'nova',
     maskedKey: '',
   })
   assert.equal(Object.hasOwn(initial, 'apiKey'), false)
+  bridge.close()
 
   const configured = await bridge.handle({
     action: 'configure',
@@ -234,68 +238,72 @@ test('bridge handles polish and reply with sanitization, truncation, validation,
     },
   })
 
-  // Unconfigured fallback preserves original line for polish and fails safely for reply
-  const unconfPolish = await bridge.handle({ action: 'polish', line: '雨落檐前。', context: { season: 'spring' } })
-  assert.deepEqual(unconfPolish, { ok: false, fallback: true, reason: 'not-configured', text: '雨落檐前。' })
+  try {
+    // Unconfigured fallback preserves original line for polish and fails safely for reply
+    const unconfPolish = await bridge.handle({ action: 'polish', line: '雨落檐前。', context: { season: 'spring' } })
+    assert.deepEqual(unconfPolish, { ok: false, fallback: true, reason: 'not-configured', text: '雨落檐前。' })
 
-  const unconfReply = await bridge.handle({ action: 'reply', message: '小屿，今天下雨了吗？', context: {} })
-  assert.equal(unconfReply.ok, false)
-  assert.equal(unconfReply.fallback, true)
+    const unconfReply = await bridge.handle({ action: 'reply', message: '小屿，今天下雨了吗？', context: {} })
+    assert.equal(unconfReply.ok, false)
+    assert.equal(unconfReply.fallback, true)
 
-  await bridge.handle({
-    action: 'configure',
-    enabled: true,
-    baseUrl: 'https://api.deepseek.com/v1',
-    apiKey: 'sk-test1234567890',
-    model: 'deepseek-chat',
-  })
+    await bridge.handle({
+      action: 'configure',
+      enabled: true,
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-test1234567890',
+      model: 'deepseek-chat',
+    })
 
-  const polished = await bridge.handle({
-    action: 'polish',
-    line: '今天下雨了，院子很静。',
-    context: { term: '谷雨', sky: 'rain' },
-  })
-  assert.equal(polished.ok, true)
-  assert.equal(lastRequest.url, 'https://api.deepseek.com/v1/chat/completions')
-  assert.equal(lastRequest.headers.Authorization, 'Bearer sk-test1234567890')
-  assert.ok([...polished.text].length <= 48)
-  assert.doesNotMatch(polished.text, /<think>|<b>|🌸/)
+    const polished = await bridge.handle({
+      action: 'polish',
+      line: '今天下雨了，院子很静。',
+      context: { term: '谷雨', sky: 'rain' },
+    })
+    assert.equal(polished.ok, true)
+    assert.equal(lastRequest.url, 'https://api.deepseek.com/v1/chat/completions')
+    assert.equal(lastRequest.headers.Authorization, 'Bearer sk-test1234567890')
+    assert.ok([...polished.text].length <= 48)
+    assert.doesNotMatch(polished.text, /<think>|<b>|🌸/)
 
-  const replied = await bridge.handle({
-    action: 'reply',
-    message: '院子里现在安静吗？',
-    context: { term: '冬至', sky: 'snow' },
-  })
-  assert.equal(replied.ok, true)
-  assert.ok([...replied.text].length <= 90)
-  assert.doesNotMatch(replied.text, /<think>|<b>|🌸/)
+    const replied = await bridge.handle({
+      action: 'reply',
+      message: '院子里现在安静吗？',
+      context: { term: '冬至', sky: 'snow' },
+    })
+    assert.equal(replied.ok, true)
+    assert.ok([...replied.text].length <= 90)
+    assert.doesNotMatch(replied.text, /<think>|<b>|🌸/)
 
-  // Reply length boundary 1..160
-  const emptyReply = await bridge.handle({ action: 'reply', message: '   ', context: {} })
-  assert.equal(emptyReply.ok, false)
-  assert.equal(emptyReply.reason, 'invalid-message')
-  const tooLongReply = await bridge.handle({ action: 'reply', message: '字'.repeat(161), context: {} })
-  assert.equal(tooLongReply.ok, false)
-  assert.equal(tooLongReply.reason, 'invalid-message')
+    // Reply length boundary 1..160
+    const emptyReply = await bridge.handle({ action: 'reply', message: '   ', context: {} })
+    assert.equal(emptyReply.ok, false)
+    assert.equal(emptyReply.reason, 'invalid-message')
+    const tooLongReply = await bridge.handle({ action: 'reply', message: '字'.repeat(161), context: {} })
+    assert.equal(tooLongReply.ok, false)
+    assert.equal(tooLongReply.reason, 'invalid-message')
 
-  // Unexpected fields & >4KB payload rejection
-  const extraField = await bridge.handle({ action: 'status', extra: 1 })
-  assert.equal(extraField.ok, false)
-  assert.equal(extraField.reason, 'unexpected-fields')
-  const oversized = await bridge.handle({ action: 'polish', line: 'x'.repeat(4200) })
-  assert.equal(oversized.ok, false)
-  assert.equal(oversized.reason, 'payload-too-large')
+    // Unexpected fields & >4KB payload rejection
+    const extraField = await bridge.handle({ action: 'status', extra: 1 })
+    assert.equal(extraField.ok, false)
+    assert.equal(extraField.reason, 'unexpected-fields')
+    const oversized = await bridge.handle({ action: 'polish', line: 'x'.repeat(4200) })
+    assert.equal(oversized.ok, false)
+    assert.equal(oversized.reason, 'payload-too-large')
 
-  // Network failure fallback
-  failNext = true
-  const fallbackPolish = await bridge.handle({ action: 'polish', line: '原句不变', context: {} })
-  assert.equal(fallbackPolish.ok, false)
-  assert.equal(fallbackPolish.fallback, true)
-  assert.equal(fallbackPolish.text, '原句不变')
+    // Network failure fallback
+    failNext = true
+    const fallbackPolish = await bridge.handle({ action: 'polish', line: '原句不变', context: {} })
+    assert.equal(fallbackPolish.ok, false)
+    assert.equal(fallbackPolish.fallback, true)
+    assert.equal(fallbackPolish.text, '原句不变')
 
-  const fallbackReply = await bridge.handle({ action: 'reply', message: '晚安', context: {} })
-  assert.equal(fallbackReply.ok, false)
-  assert.equal(fallbackReply.fallback, true)
+    const fallbackReply = await bridge.handle({ action: 'reply', message: '晚安', context: {} })
+    assert.equal(fallbackReply.ok, false)
+    assert.equal(fallbackReply.fallback, true)
+  } finally {
+    bridge.close()
+  }
 })
 
 test('HTTP bridge route enforces 403/405/413/415/400 boundaries and keeps room CSP strict', async t => {
@@ -492,4 +500,136 @@ test('room/link.js bridgeTransport returns null on file:, fetches ./bridge local
   const localRes = await localBridge({ action: 'status' })
   assert.equal(localRes.ok, true)
   assert.equal(fetched[0].url, './bridge')
+})
+
+test('bridge integrates letter memory, recall, reflection, and backward-compatible TTS speak', async t => {
+  const home = await tempHome(t)
+  // Backward-compatible legacy api.json without tts fields
+  await writeFile(
+    join(home, 'api.json'),
+    JSON.stringify({
+      enabled: true,
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-legacy1234567890',
+      model: 'deepseek-chat',
+      weatherLive: true,
+    }),
+    'utf8'
+  )
+
+  let now = Date.UTC(2025, 11, 21, 10, 0, 0) // 2025-12-21 18:00 CST
+  let chatReply = '屋檐下正落着细雨，我为你温着一壶茶。'
+  let audioPayload = new Uint8Array([0x49, 0x44, 0x33, 0x01, 0x02])
+  let audioContentLength = null
+  let lastChatBody = null
+
+  const bridge = createBridge({
+    home,
+    clock: () => now,
+    fetchImpl: async (url, init) => {
+      const sUrl = String(url)
+      if (sUrl.endsWith('/chat/completions')) {
+        lastChatBody = JSON.parse(init.body)
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: chatReply } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (sUrl.endsWith('/audio/speech')) {
+        const headers = new Headers({ 'Content-Type': 'audio/mpeg' })
+        if (audioContentLength !== null) headers.set('Content-Length', String(audioContentLength))
+        return new Response(audioPayload, { status: 200, headers })
+      }
+      return new Response('{}', { status: 404 })
+    },
+  })
+  try {
+    // Legacy api.json gets default TTS fields
+    const legacyStatus = bridge.status()
+    assert.equal(legacyStatus.ttsEnabled, false)
+    assert.equal(legacyStatus.ttsModel, 'tts-1')
+    assert.equal(legacyStatus.ttsVoice, 'nova')
+
+    // Disabled TTS degrades gracefully
+    const ttsOff = await bridge.handle({ action: 'speak', text: '雨声很轻。' })
+    assert.equal(ttsOff.ok, false)
+    assert.equal(ttsOff.fallback, true)
+    assert.equal(ttsOff.reason, 'tts-disabled')
+
+    // Record local fallback letter (e.g. from offline or inkpad)
+    const rec = await bridge.handle({
+      action: 'record_letter',
+      userText: '窗前那株蜡梅开了几朵？',
+      replyText: '东墙角才绽了两三点鹅黄。',
+      weather: 'cloud',
+      term: '冬至',
+      source: 'inkpad',
+    })
+    assert.equal(rec.ok, true)
+
+    // Reply recalls matching past correspondence and records the new reply
+    const rep = await bridge.handle({
+      action: 'reply',
+      message: '蜡梅香气浓吗？',
+      context: { term: '冬至', weather: 'rain' },
+    })
+    assert.equal(rep.ok, true)
+    assert.equal(rep.text, chatReply)
+    assert.equal(rep.recalled.matches.length, 1)
+    assert.match(lastChatBody.messages[1].content, /蜡梅/)
+
+    // Memory inspection
+    const memView = await bridge.handle({ action: 'memory', limit: 6 })
+    assert.equal(memView.ok, true)
+    assert.equal(memView.entries.length, 2)
+
+    // Reflection succeeds when >=2 unreflected letters exist and no prior reflection
+    chatReply = '偏爱在冬至阴雨时看东墙蜡梅、听檐下煮茶。'
+    const reflected = await bridge.handle({ action: 'reflect' })
+    assert.equal(reflected.ok, true)
+    assert.ok([...reflected.reflection.summary].length <= 40)
+
+    // Same CST day reflect returns fallback
+    const reflectAgain = await bridge.handle({ action: 'reflect' })
+    assert.equal(reflectAgain.ok, false)
+    assert.equal(reflectAgain.fallback, true)
+
+    // Enable TTS and verify speak + 512KB guard
+    const ttsCfg = await bridge.handle({
+      action: 'configure',
+      ttsEnabled: true,
+      ttsModel: 'tts-1-hd',
+      ttsVoice: 'alloy',
+    })
+    assert.equal(ttsCfg.ttsEnabled, true)
+    assert.equal(ttsCfg.ttsModel, 'tts-1-hd')
+    assert.equal(ttsCfg.ttsVoice, 'alloy')
+
+    const spoken = await bridge.handle({ action: 'speak', text: '细雨渐歇，水波微动。' })
+    assert.equal(spoken.ok, true)
+    assert.equal(spoken.mime, 'audio/mpeg')
+    assert.deepEqual(Buffer.from(spoken.audioBase64, 'base64'), Buffer.from(audioPayload))
+
+    // Oversized audio (> 512KB) degrades gracefully
+    audioContentLength = 600 * 1024
+    const tooBigHeader = await bridge.handle({ action: 'speak', text: '再念一句。' })
+    assert.equal(tooBigHeader.ok, false)
+    assert.equal(tooBigHeader.fallback, true)
+    assert.equal(tooBigHeader.reason, 'audio-too-large')
+
+    audioContentLength = null
+    audioPayload = new Uint8Array(520 * 1024)
+    const tooBigBody = await bridge.handle({ action: 'speak', text: '再念一句。' })
+    assert.equal(tooBigBody.ok, false)
+    assert.equal(tooBigBody.fallback, true)
+    assert.equal(tooBigBody.reason, 'audio-too-large')
+
+    // Clear memory
+    assert.deepEqual(await bridge.handle({ action: 'memory_clear' }), { ok: true })
+    const afterClear = await bridge.handle({ action: 'memory' })
+    assert.equal(afterClear.entries.length, 0)
+    assert.equal(afterClear.reflections.length, 0)
+  } finally {
+    bridge.close()
+  }
 })
