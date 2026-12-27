@@ -201,3 +201,134 @@ test('exportSyncBundle, mergeSyncBundle, chunkSyncBundle, and syncWithDirectory 
     memB.close()
   }
 })
+
+test('chunkSyncBundle splits oversized bundle.room (>4000B) cleanly and merges back with zero data loss', async t => {
+  const homeSrc = await tempDir(t)
+  const homeDst = await tempDir(t)
+  let now = Date.UTC(2025, 3, 1, 2, 0, 0)
+  const archSrc = createArchive({ home: homeSrc, clock: () => now })
+  const memSrc = createLetterMemory({ home: homeSrc, clock: () => now })
+  const archDst = createArchive({ home: homeDst, clock: () => now })
+  const memDst = createLetterMemory({ home: homeDst, clock: () => now })
+
+  try {
+    const paintMotifs = ['pond', 'rain', 'mist', 'sunrise', 'sunset', 'lamp', 'snow', 'pond']
+    const nextEdit = () => archSrc.snapshot().state.edit
+    const nextVer = () => archSrc.snapshot().state.version
+
+    for (let i = 0; i < 24; i++) {
+      now += 2 * 86400000
+      archSrc.update({ type: 'share', base: nextEdit(), kind: i % 2 ? 'tea' : 'window', sky: i % 3 ? 'sun' : 'rain', from: null })
+
+      const motif = paintMotifs[i % paintMotifs.length]
+      const beganPaint = now
+      archSrc.update({
+        type: 'pursuit',
+        base: nextVer(),
+        topic: 'paint',
+        motif,
+        began: null,
+        kind: 'watch',
+        sky: 'sun',
+        night: false,
+        needs: [70, 65, 60, 55],
+      })
+      now += 5000
+      archSrc.update({
+        type: 'pursuit',
+        base: nextVer(),
+        topic: 'paint',
+        motif,
+        began: beganPaint,
+        kind: 'work',
+        sky: 'sun',
+        night: false,
+        needs: [70, 65, 60, 55],
+      })
+
+      now += 30000
+      const beganGarden = now
+      archSrc.update({
+        type: 'pursuit',
+        base: nextVer(),
+        topic: 'garden',
+        motif: 'pond',
+        began: null,
+        kind: 'inspect',
+        sky: 'sun',
+        night: false,
+        needs: [65, 65, 60, 60],
+      })
+      now += 5000
+      archSrc.update({
+        type: 'pursuit',
+        base: nextVer(),
+        topic: 'garden',
+        motif: 'pond',
+        began: beganGarden,
+        kind: 'water',
+        sky: 'sun',
+        night: false,
+        needs: [65, 65, 60, 60],
+      })
+      const gardenAt = now
+      now += 9000
+      archSrc.update({ type: 'practice', base: nextVer(), kind: 'verse', from: gardenAt })
+
+      if (i < 12) {
+        now += 30000
+        const beganRoam = now
+        archSrc.update({
+          type: 'pursuit',
+          base: nextVer(),
+          topic: 'roam',
+          motif: 'pond',
+          began: null,
+          kind: 'stretch',
+          sky: 'sun',
+          night: false,
+          needs: [70, 60, 50, 50],
+        })
+        now += 5000
+        archSrc.update({
+          type: 'pursuit',
+          base: nextVer(),
+          topic: 'roam',
+          motif: 'pond',
+          began: beganRoam,
+          kind: 'watch',
+          sky: 'sun',
+          night: false,
+          needs: [70, 60, 50, 50],
+          fish: i % 2 ? 'redcap' : 'orange',
+          bank: 'west',
+        })
+      }
+    }
+
+    const bundle = exportSyncBundle({ archive: archSrc, memory: memSrc, clock: () => now, deviceId: 'heavy' })
+    const roomBytes = Buffer.byteLength(JSON.stringify({ schema: 1, kind: 'whale-sync', room: bundle.room }), 'utf8')
+    assert.ok(roomBytes > 4000, `expected >4000 bytes, got ${roomBytes}`)
+
+    const chunks = chunkSyncBundle(bundle, 2000)
+    const roomChunks = chunks.filter(c => c.room)
+    assert.ok(roomChunks.length >= 2)
+    for (const chunk of chunks) {
+      assert.ok(Buffer.byteLength(JSON.stringify(chunk), 'utf8') <= 2000)
+      mergeSyncBundle({ archive: archDst, memory: memDst, bundle: chunk })
+    }
+
+    const srcSnap = archSrc.snapshot()
+    const dstSnap = archDst.snapshot()
+    assert.deepEqual(dstSnap.state.days, srcSnap.state.days)
+    assert.deepEqual(dstSnap.mind.journal, srcSnap.mind.journal)
+    assert.deepEqual(dstSnap.notebook.sightings, srcSnap.notebook.sightings)
+    assert.deepEqual(dstSnap.notebook.cards, srcSnap.notebook.cards)
+    assert.deepEqual(dstSnap.leisure.days, srcSnap.leisure.days)
+  } finally {
+    archSrc.close()
+    memSrc.close()
+    archDst.close()
+    memDst.close()
+  }
+})

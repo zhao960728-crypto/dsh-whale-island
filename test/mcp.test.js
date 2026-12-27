@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
+import { createArchive } from '../lib/archive.js'
 import { createMcpServer, startStdioMcpServer } from '../lib/mcp.js'
 
 async function tempDir(t, prefix = 'whale-mcp-test-') {
@@ -16,6 +17,13 @@ test('createMcpServer handles MCP lifecycle and 5 safe tools without exposing ap
   const home = await tempDir(t)
   const syncDir = await tempDir(t, 'whale-mcp-sync-')
   const now = Date.UTC(2025, 11, 22, 4, 0, 0)
+  const prep = createArchive({ home, clock: () => now })
+  try {
+    prep.update({ type: 'read', base: 0, page: 0, sky: 'rain' })
+    prep.update({ type: 'share', base: 1, kind: 'tea', sky: 'rain', from: 0 })
+  } finally {
+    prep.close()
+  }
   const server = createMcpServer({ home, clock: () => now })
 
   try {
@@ -66,6 +74,10 @@ test('createMcpServer handles MCP lifecycle and 5 safe tools without exposing ap
     const journalData = JSON.parse(journal.result.content[0].text)
     assert.equal(journalData.ok, true)
     assert.match(journalData.markdown, /# 鲸屿纪念册/)
+    assert.match(journalData.markdown, /第 1 页/)
+    assert.equal(journalData.markdown.includes('第 0 页'), false)
+    assert.match(journalData.markdown, /- 天色：雨/)
+    assert.equal(journalData.markdown.includes('- 天色：rain'), false)
 
     const syncStat = await server.handleMessage({
       jsonrpc: '2.0',

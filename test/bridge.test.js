@@ -277,6 +277,18 @@ test('bridge handles polish and reply with sanitization, truncation, validation,
     assert.ok([...replied.text].length <= 90)
     assert.doesNotMatch(replied.text, /<think>|<b>|🌸/)
 
+    const inkReplied = await bridge.handle({
+      action: 'reply',
+      message: '【宣纸落墨】墨色沉稳，共 3 笔',
+      context: { term: '谷雨', weather: 'rain', ink: 'dark' },
+    })
+    assert.equal(inkReplied.ok, true)
+    const memRecent = await bridge.handle({ action: 'memory', limit: 10 })
+    assert.equal(memRecent.ok, true)
+    const byMsg = new Map(memRecent.entries.map(e => [e.userText, e]))
+    assert.equal(byMsg.get('院子里现在安静吗？')?.source, 'bridge')
+    assert.equal(byMsg.get('【宣纸落墨】墨色沉稳，共 3 笔')?.source, 'ink')
+
     // Reply length boundary 1..160
     const emptyReply = await bridge.handle({ action: 'reply', message: '   ', context: {} })
     assert.equal(emptyReply.ok, false)

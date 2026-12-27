@@ -140,6 +140,15 @@ test('createInkPad handles incremental pointermove, undo, limits, clear, and dis
   assert.equal(pad.hasInk(), false)
   assert.equal(pad.undo(), false)
 
+  // Verify lostpointercapture cleanly ends the active stroke without leaving sticky drawing
+  canvas.emit('pointerdown', { pointerId: 4, button: 0, clientX: 30, clientY: 40, timeStamp: 260 })
+  canvas.emit('pointermove', { pointerId: 4, clientX: 50, clientY: 55, timeStamp: 275 })
+  assert.equal(pad.getStrokes()[0].points.length, 2)
+  canvas.emit('lostpointercapture', { pointerId: 4 })
+  canvas.emit('pointermove', { pointerId: 4, clientX: 90, clientY: 85, timeStamp: 295 })
+  assert.equal(pad.getStrokes()[0].points.length, 2)
+  assert.equal(pad.undo(), true)
+
   // Verify single-stroke point cap (600) and total stroke cap (120)
   canvas.emit('pointerdown', { pointerId: 2, button: 0, clientX: 10, clientY: 10, timeStamp: 300 })
   for (let i = 1; i <= 650; i++) {
